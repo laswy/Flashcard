@@ -1,0 +1,10 @@
+:root { --ink: #321800; --word: #6B3900; }
+@media (prefers-color-scheme: dark) { :root { --ink: #FEEFE3; --word: #FFB578; } }
+body { color: var(--ink); overflow: auto; }
+main { min-height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 24px; text-align: center; }
+h1, p { margin: 0; overflow-wrap: anywhere; }
+h1 { font-size: 48px; line-height: 1.1; color: var(--word); }
+p { font-size: 20px; }
+.strong { font-size: 24px; font-weight: 600; }
+#play { margin-top: 20px; width: min(100%, 320px); height: 64px; border-radius: 32px; text-align: center; font-size: 22px; font-weight: 600; background: var(--ink); color: var(--ground); }
+#note { font-size: 16px; }

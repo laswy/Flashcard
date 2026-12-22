@@ -1081,6 +1081,7 @@ const meal = (ctx, size) => HStack({ spacing: 3 }, Array.from({ length: FULL_FOO
 const slot = (now, every) => Math.floor(now / (every * 60000));
 const known = s => s.seen - s.batch.length;
 const secs = s => Math.round(s.every * 60), fast = s => secs(s) < 300, burst = ctx => (ctx.family === "extraLarge" ? BURST_TALL : BURST);
+const SPEAK = "https://laswy.github.io/Flashcard/say.html#";   // widget iOS không phát được tiếng, nên nút nghe mở trang này. Bản web đọc ngay tại chỗ
 const quick = ctx => fast(ctx.state) && ctx.now < ctx.state.quickAt + burst(ctx) * secs(ctx.state) * 1000;
 const turn = ctx => { const s = ctx.state; return fast(s) ? slot(ctx.now, SLOW) + Math.max(0, Math.min(burst(ctx), Math.floor((ctx.now - s.quickAt) / (secs(s) * 1000)))) : slot(ctx.now, s.every); };
 const shown = ctx => { const s = ctx.state; return fresh(ctx) ? s.show : s.batch.length ? s.batch[turn(ctx) % s.batch.length] : turn(ctx) % WORDS.length; };
@@ -1208,6 +1209,7 @@ widget = {
     const pet = cell => Button({ action: "swap" }, drawPet(ctx, cell));   // chạm vào thú cưng để đổi con khác
     const idle = fast(s) && !quick(ctx);
     const stop = Button({ action: "stop" }, Icon("x", { label: "Dừng", font: 17, weight: "bold", color: INK, width: 32, height: 32, border: { color: { color: INK, opacity: 0.2 }, width: 1 }, clip: "circle" }));
+    const hear = Link(SPEAK + encodeURIComponent(en), Icon("speaker-high", { label: "Nghe phát âm", font: 17, style: "fill", color: INK, width: 32, height: 32, border: { color: { color: INK, opacity: 0.2 }, width: 1 }, clip: "circle" }));
     const feed = parts(ctx) >= FULL_FOOD ? "Ôn thêm" : "Cho ăn";
     const pace = (name, o) => Button({ action: "pace" }, HStack({ spacing: 6, clip: "capsule", border: { color: { color: INK, opacity: 0.2 }, width: 1 }, ...o }, Icon(idle ? "play" : "clock", { font: 17, weight: "semibold", color: INK, label: idle ? "Chạy lại" : "Đổi nhịp" }), t(name, 15, "semibold", { padding: { trailing: 4 } })));
     const choice = i => {   // trả lời sai: ô sai mờ đi, ô đúng đậm lên và là nút đi tiếp
@@ -1228,14 +1230,14 @@ widget = {
     if (f === "medium") {
       if (quiz) return VStack(col, HStack({ align: "top", spacing: 8, ...WIDE }, word(28, { height: 34 }), VStack({ height: 34 }, meal(ctx, 11)), VStack({ margin: { top: -4, trailing: -4 } }, stop)), gap(4), grid(quiz.picks));
       return HStack({ ...root, spacing: 16 }, VStack({ spacing: 6, width: 86 }, pet(3.55), t(moodOf(ctx), 15, "semibold", { minScale: 0.8 }), meal(ctx, 11)),
-        VStack({ align: "leading", spacing: 0, ...FULL }, HStack({ align: "baseline", spacing: 8, ...WIDE }, word(20), second(kilos(ctx), 15, { fixedSize: true })), sound(15, { padding: { top: 6 } }), means(15, { padding: { top: 6 } }), gap(4),
+        VStack({ align: "leading", spacing: 0, ...FULL }, HStack({ align: "baseline", spacing: 8, ...WIDE }, word(20), second(kilos(ctx), 15, { fixedSize: true })), HStack({ spacing: 8, ...WIDE }, sound(15), hear), means(15), gap(4),
           HStack({ spacing: 8, margin: { trailing: -4, bottom: -4 }, ...WIDE }, main(feed, "feed", undefined, { ...WIDE, height: 32, padding: { horizontal: 4 } }), pace(paceName(s), { width: 106, height: 32 }))));
     }
     const xl = f === "extraLarge", cell = xl ? 6.6 : 4.4;
     const head = HStack({ spacing: 16, ...WIDE }, pet(cell), VStack({ align: "leading", spacing: 6, ...LEFT }, t(moodOf(ctx), 28, "bold", { minScale: 0.7 }), meal(ctx, 16), second(buildOf(ctx).name + " · " + kilos(ctx)), second("Đã thuộc " + known(s) + "/" + WORDS.length + (late(ctx) ? " · chờ gửi" : ""), 15, { minScale: 0.7, ...LEFT })));
     const lesson = [word(xl ? 34 : 28), sound(xl ? 17 : 15, { padding: { top: 6 } })];
-    const list = n => VStack({ align: "leading", spacing: 12, ...LEFT }, t("Đang học", 17, "semibold", LEFT), s.batch.filter(i => i !== shown(ctx) || quiz).slice(0, n).map(i => HStack({ spacing: 8, ...WIDE }, t(WORDS[i][0], 15, "semibold", { width: 140, frameAlign: "leading" }), second(quiz ? "" : WORDS[i][2], 15, { lineLimit: 1, minScale: 0.7, ...LEFT }), second((s.hits[i] || 0) + "/" + HITS))));
-    return VStack(col, head, gap(12), quiz ? HStack({ align: "top", spacing: 8, ...WIDE }, VStack({ align: "leading", spacing: 0, ...LEFT }, lesson), stop) : lesson, quiz ? null : means(20, { padding: { top: 6 } }), xl ? [gap(16), list(quiz ? 4 : 5)] : null, gap(12),
+    const list = n => VStack({ align: "leading", spacing: 12, ...LEFT }, t("Đang học", 17, "semibold", LEFT), s.batch.filter(i => i !== shown(ctx) || quiz).slice(0, n).map(i => HStack({ spacing: 8, ...WIDE }, t(WORDS[i][0], 15, "semibold", { width: 128, minScale: 0.8, frameAlign: "leading" }), second(quiz ? "" : WORDS[i][2], 15, { lineLimit: 1, minScale: 0.7, ...LEFT }), second((s.hits[i] || 0) + "/" + HITS))));
+    return VStack(col, head, gap(12), quiz ? HStack({ align: "top", spacing: 8, ...WIDE }, VStack({ align: "leading", spacing: 0, ...LEFT }, lesson), hear, stop) : HStack({ align: "top", spacing: 8, ...WIDE }, VStack({ align: "leading", spacing: 0, ...LEFT }, lesson), hear), quiz ? null : means(20, { padding: { top: 6 } }), xl ? [gap(16), list(quiz ? 4 : 5)] : null, gap(12),
       quiz ? grid(quiz.picks) : HStack({ spacing: 8, margin: LOW, ...WIDE }, main(feed, "feed", undefined, WIDE), pace("Mỗi " + paceName(s), { height: 40, width: 148 })));
   },
   lockScreen: {
