@@ -10,13 +10,14 @@ function nodeMaker(type) {
     for (const a of args.flat(Infinity)) {
       if (isProps(a)) Object.assign(props, a);
       else if (type === "Icon" && typeof a === "string") props.name = a;
+      else if (type === "Link" && typeof a === "string") props.url = a;
       else if (a !== null && a !== undefined && typeof a !== "boolean") kids.push(a);
     }
     if (type === "Text") return { [NODE]: true, type, props, kids: [], text: kids.join("") };
     return { [NODE]: true, type, props, kids: kids.map(k => (isNode(k) ? k : Text(k))) };
   };
 }
-for (const type of ["VStack", "HStack", "ZStack", "Spacer", "Text", "Icon", "Button", "Circle", "Dots", "Gauge"]) window[type] = nodeMaker(type);
+for (const type of ["VStack", "HStack", "ZStack", "Spacer", "Text", "Icon", "Button", "Circle", "Dots", "Gauge", "Link"]) window[type] = nodeMaker(type);
 
 const darkMode = matchMedia("(prefers-color-scheme: dark)");
 function css(color) {   // "#RRGGBB", { light, dark } hoặc { color, opacity }
@@ -37,7 +38,7 @@ const wants = (node, axis) => {
 const FLEX = { leading: "flex-start", center: "center", trailing: "flex-end", top: "flex-start", bottom: "flex-end", baseline: "baseline" };
 
 function draw(node, parent, act) {
-  const p = node.props, el = document.createElement(node.type === "Button" ? "button" : "div"), st = el.style;
+  const p = node.props, el = document.createElement({ Button: "button", Link: "a" }[node.type] ?? "div"), st = el.style;
   const row = parent === "HStack", w = wants(node, "w"), h = wants(node, "h");
 
   st.minWidth = "0";
@@ -54,7 +55,7 @@ function draw(node, parent, act) {
   if (p.border) st.boxShadow = `inset 0 0 0 ${p.border.width}px ${css(p.border.color)}`;
   if (p.hidden && node.type !== "Button") st.visibility = "hidden";
 
-  if (node.type === "VStack" || node.type === "HStack" || node.type === "Button") {
+  if (node.type === "VStack" || node.type === "HStack" || node.type === "Button" || node.type === "Link") {
     const across = node.type === "HStack", side = FLEX[p.align ?? "center"], frame = FLEX[p.frameAlign ?? "center"];
     st.display = "flex";
     st.flexDirection = across ? "row" : "column";
@@ -69,6 +70,10 @@ function draw(node, parent, act) {
     el.type = "button";
     el.disabled = !!p.hidden;
     el.onclick = () => act(p.action, p.args);
+  }
+  if (node.type === "Link") {   // đường dẫn đọc phát âm thì đọc ngay, không rời trang
+    el.href = p.url;
+    if (p.url.startsWith(SPEAK)) el.onclick = e => { e.preventDefault(); speak(decodeURIComponent(p.url.slice(SPEAK.length))); };
   }
   if (node.type === "ZStack") {
     st.display = "grid"; st.placeItems = "center";
