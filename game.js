@@ -49,7 +49,13 @@ const MODE = {
   practice: { label: 'Practice',        lives: Infinity, infinite: true,  dailyN: 0  },
   daily:    { label: 'Daily Challenge', lives: 3,        infinite: false, dailyN: 25 },
   learn:    { label: 'Learn',           lives: Infinity, infinite: true,  dailyN: 0  },
+  guided:   { label: 'Gõ có gợi ý',     lives: Infinity, infinite: false, dailyN: 15 },
 };
+
+const DAILY_DC  = { ...DIFF.normal, speed: 45, spawnMs: 5500, maxScreen: 2, maxLen: 10, accel: 0 };
+const GUIDED_DC = { label: 'Guided', speed: 0, spawnMs: 500, maxScreen: 1, maxLen: 7, accel: 0 };
+const LEARN_MAX_LEN = 12;
+const AUTO_HINT_SEC = 5;
 
 const LEARN_DC = {
   label:     'Learn',
@@ -149,7 +155,7 @@ function selectMode(m) {
   );
   // Daily and Learn use fixed settings; hide difficulty selector
   document.getElementById('diffBlock').style.display =
-    (m === 'daily' || m === 'learn') ? 'none' : '';
+    (m === 'daily' || m === 'learn' || m === 'guided') ? 'none' : '';
 }
 
 function selectDiff(d) {
@@ -186,23 +192,27 @@ function renderHighScores() {
 
 function startGame() {
   const isLearn = selMode === 'learn';
-  const dc      = isLearn ? LEARN_DC : DIFF[selMode === 'daily' ? 'normal' : selDiff];
+  const isGuided = selMode === 'guided';
+  const dc      = { learn: LEARN_DC, daily: DAILY_DC, guided: GUIDED_DC }[selMode] || DIFF[selDiff];
+
+  unlockSpeech();
   const mc      = MODE[selMode];
 
   // Build word pool
   let pool;
   if (isLearn) {
-    pool = shuffle([...allWords]);
+    pool = shuffle(allWords.filter(c => c.english.length <= LEARN_MAX_LEN));
   } else {
     pool = words.filter(c => c.english.length <= dc.maxLen);
     if (pool.length < 5) pool = [...words];
     if (selMode === 'daily') pool = dailyPool(pool, mc.dailyN);
+    else if (isGuided) pool = shuffle(pool.filter(c => /^[A-Za-z]?[a-z]+$/.test(c.english))).slice(0, mc.dailyN);
     else pool = shuffle([...pool]);
   }
 
   G = {
     mode:         selMode,
-    diff:         isLearn ? 'learn' : (selMode === 'daily' ? 'normal' : selDiff),
+    diff:         isLearn ? 'learn' : isGuided ? 'guided' : (selMode === 'daily' ? 'normal' : selDiff),
     dc, mc, pool,
     poolIdx:      0,
     falling:      [],
@@ -226,7 +236,7 @@ function startGame() {
   // HUD
   document.getElementById('hudLabel').textContent = isLearn
     ? '👁️ Learn Mode'
-    : `${mc.label} · ${dc.label}`;
+    : isGuided ? mc.label : `${mc.label} · ${dc.label}`;
   document.querySelector('.score-label').textContent = isLearn ? 'đã học' : 'điểm';
 
   renderLives();
@@ -236,6 +246,9 @@ function startGame() {
 
   // Toggle learn-mode class (CSS handles show/hide of type-area vs learn-bar)
   document.getElementById('gameScreen').classList.toggle('learn-mode', isLearn);
+  document.getElementById('gameScreen').classList.toggle('guided-mode', isGuided);
+  document.getElementById('typeHint').textContent = isGuided
+    ? 'Gõ từng chữ cái · bí thì bấm Gợi ý' : 'Gõ từ tiếng Anh tương ứng...';
 
   document.querySelectorAll('.fw').forEach(el => el.remove());
 
@@ -299,6 +312,8 @@ function update(dt) {
     spawnWord(field, speed);
   }
 
+  if (G.mode === 'guided') updateGuided(dt);
+
   // ---- Update positions ----
   const toRemove = [];
 
@@ -322,8 +337,8 @@ function update(dt) {
   toRemove.forEach(fw => removeWord(fw));
 
   // ---- Daily completion check ----
-  if (G.mode === 'daily' &&
-      G.dailyDone >= G.mc.dailyN &&
+  if (!G.mc.infinite &&
+      G.dailyDone >= G.pool.length &&
       G.falling.filter(f => !f.removed).length === 0) {
     endGame(true);
   }
@@ -336,7 +351,7 @@ function update(dt) {
 function spawnWord(field, speed) {
   // Pick card
   let card;
-  if (G.mode === 'daily') {
+  if (!G.mc.infinite) {
     if (G.poolIdx >= G.pool.length) return;
     card = G.pool[G.poolIdx++];
     G.dailyDone++;
@@ -359,44 +374,56 @@ function spawnWord(field, speed) {
   // Build DOM element
   const [color, rgb] = CAT_COLOR[card.category] || ['#4f6ef7', '79,110,247'];
   const isLearn = G.mode === 'learn';
-  const vi      = isLearn ? (card.vietnamese || '') : simplifyVi(card.vietnamese);
+  const isDaily = G.mode === 'daily';
+  const isGuided = G.mode === 'guided';
+  const centered = isLearn || isDaily || isGuided;
+  const vi      = simplifyVi(card.vietnamese);
 
   const el = document.createElement('div');
-  el.className = isLearn ? 'fw fw-learn' : 'fw';
+  el.className = isLearn ? 'fw fw-learn' : (isDaily ? 'fw fw-daily' : isGuided ? 'fw fw-guided' : 'fw');
   el.style.setProperty('--fw-color', color);
   el.style.setProperty('--fw-rgb', rgb);
   el.innerHTML = `
     <div class="fw-vi">${escH(vi)}</div>
     <div class="fw-cat">${escH(card.category)}</div>
-    <div class="fw-en">${escH(card.english)}</div>
+    <div class="fw-en ${isDaily ? 'fw-en-show' : ''}">${escH(card.english)}</div>
+    ${isGuided ? '<div class="fw-slots"></div>' : ''}
     <div class="fw-hint" data-hint></div>
   `;
 
-  // X position: centered for learn, spread for game
-  const fieldW = field.clientWidth;
-  const wordW  = isLearn
-    ? Math.min(300, Math.max(160, vi.length * 11 + 40))
-    : Math.min(220, Math.max(110, vi.length * 14 + 28));
-  const maxX   = Math.max(0, fieldW - wordW);
-  const x      = isLearn ? Math.round(maxX / 2) : pickX(maxX);
+  // Auto-speak when word appears in daily mode
+  if (isDaily) {
+    setTimeout(() => speakDailyCard(card), 200);
+  }
+
+  field.appendChild(el);
+
+  const maxX = Math.max(0, field.clientWidth - el.offsetWidth);
+  const x    = centered ? Math.round(maxX / 2) : pickX(maxX);
 
   el.style.left = x + 'px';
   el.style.top  = '0px';
   el.style.transform = 'translateY(-90px)';
 
-  field.appendChild(el);
-
   const fw = {
     card,
     el,
     x,
-    y:       -90,
+    y:       isGuided ? Math.max(12, field.clientHeight * 0.2) : -90,
     speed:   isLearn ? speed : speed * (0.88 + Math.random() * 0.24),
     answer:  norm(card.english),
     removed: false,
+    typed:   0,
+    hints:   0,
+    idle:    0,
   };
 
   G.falling.push(fw);
+
+  if (isGuided) {
+    renderSlots(fw);
+    speak(card.english, 'en-US', 0.8);
+  }
 }
 
 function pickX(maxX) {
@@ -419,6 +446,7 @@ function simplifyVi(s) {
 
 function onInput(e) {
   if (G.paused || G.over || G.mode === 'learn') return;
+  if (G.mode === 'guided') { onGuidedInput(e.target); return; }
   const typed = norm(e.target.value);
 
   // Highlight partial matches
@@ -447,7 +475,7 @@ function onInput(e) {
    CORRECT
    ================================================================ */
 
-function handleCorrect(fw) {
+function handleCorrect(fw, basePoints = 10) {
   fw.removed = true;
 
   // Remove from falling array
@@ -460,7 +488,7 @@ function handleCorrect(fw) {
   if (G.combo > G.maxCombo) G.maxCombo = G.combo;
 
   const mult   = getMultiplier();
-  const points = 10 * mult;
+  const points = basePoints * mult;
   G.score += points;
 
   // Visual: freeze position, clear transform, play pop
@@ -574,8 +602,9 @@ function handleLearnReveal(fw) {
 
   // Slide card up so it's fully visible above typing bar
   requestAnimationFrame(() => {
-    const fieldH  = document.getElementById('field').clientHeight;
-    const safeTop = fieldH - 155;
+    const fieldH   = document.getElementById('field').clientHeight;
+    const cardH    = fw.el.offsetHeight || 100;
+    const safeTop  = Math.max(10, fieldH - cardH - 20);
     if (fw.y > safeTop) fw.el.style.top = safeTop + 'px';
   });
 
@@ -597,48 +626,136 @@ function handleLearnReveal(fw) {
   });
 }
 
-function speakLearnCard(card, onDone) {
-  const synth   = window.speechSynthesis;
+async function speakLearnCard(card, onDone) {
+  const game     = G;
   const statusEl = document.getElementById('learnStatus');
+  const setStatus = (text, color) => { statusEl.textContent = text; statusEl.style.color = color || ''; };
 
-  function setStatus(text, color) {
-    if (statusEl) { statusEl.textContent = text; statusEl.style.color = color || ''; }
-  }
-
-  synth.cancel();
-
-  // If speech not supported, just wait and move on
-  if (!synth) { setTimeout(onDone, 2200); return; }
+  window.speechSynthesis?.cancel();
 
   setStatus(`🔊 ${card.english}`, '#818cf8');
+  await speak(card.english, 'en-US', 0.82);
+  if (G !== game || !game.running) return;
 
-  const enUtter  = new SpeechSynthesisUtterance(card.english);
-  enUtter.lang   = 'en-US';
-  enUtter.rate   = 0.82;
-  enUtter.volume = 1;
+  const vi = simplifyVi(card.vietnamese);
+  setStatus(`🔊 ${vi}`, '#10b981');
+  await speak(vi, 'vi-VN', 0.85);
+  if (G !== game || !game.running) return;
 
-  enUtter.onerror = () => setTimeout(onDone, 1500);
+  setStatus('👁️ Xem và nghe để học từ vựng...');
+  onDone();
+}
 
-  enUtter.onend = () => {
-    setTimeout(() => {
-      setStatus(`🔊 ${card.vietnamese}`, '#10b981');
+async function speakDailyCard(card) {
+  const game = G;
+  if (!game.running) return;
+  await speak(card.english, 'en-US', 0.82);
+  if (G !== game || !game.running) return;
+  await speak(simplifyVi(card.vietnamese), 'vi-VN', 0.85);
+}
 
-      const viUtter  = new SpeechSynthesisUtterance(card.vietnamese);
-      viUtter.lang   = 'vi-VN';
-      viUtter.rate   = 0.85;
-      viUtter.volume = 1;
+// iOS only allows speech after one utterance was started inside a tap handler.
+function unlockSpeech() {
+  const synth = window.speechSynthesis;
+  if (!synth) return;
+  synth.cancel();
+  synth.resume();
+  const u = new SpeechSynthesisUtterance(' ');
+  u.volume = 0;
+  synth.speak(u);
+}
 
-      viUtter.onerror = () => setTimeout(onDone, 600);
-      viUtter.onend   = () => {
-        setStatus('👁️ Xem và nghe để học từ vựng...');
-        setTimeout(onDone, 600);
-      };
+let activeUtterance = null;
 
-      synth.speak(viUtter);
-    }, 380);
-  };
+// Always resolves: iOS sometimes never fires onend, so a countdown (halted while paused) backs it up.
+function speak(text, lang, rate) {
+  return new Promise(resolve => {
+    const synth  = window.speechSynthesis;
+    const prefix = lang.slice(0, 2);
+    const voices = synth ? synth.getVoices() : [];
+    const voice  = voices.find(v => v.lang.replace('_', '-') === lang) || voices.find(v => v.lang.startsWith(prefix));
+    const canSpeak = synth && (voice || !voices.length);
+    let left = canSpeak ? 2500 + text.length * 120 : 1500;
 
-  synth.speak(enUtter);
+    const finish = () => { clearInterval(timer); resolve(); };
+    const timer  = setInterval(() => { if (!G.paused && (left -= 200) <= 0) finish(); }, 200);
+    if (!canSpeak) return;
+
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang  = lang;
+    u.rate  = rate;
+    if (voice) u.voice = voice;
+    u.onend   = finish;
+    u.onerror = () => { left = Math.min(left, 1500); };
+    activeUtterance = u; // Safari drops the events of a garbage-collected utterance
+    synth.speak(u);
+  });
+}
+
+/* ================================================================
+   GUIDED MODE — TYPE WITH HINTS
+   ================================================================ */
+
+function guidedWord() {
+  return G.mode === 'guided' ? G.falling.find(f => !f.removed) : undefined;
+}
+
+function renderSlots(fw) {
+  fw.el.querySelector('.fw-slots').innerHTML = [...fw.card.english].map((ch, i) =>
+    `<span class="slot${i < fw.typed ? ' slot-on' : ''}">${i < fw.typed ? escH(ch) : ''}</span>`
+  ).join('');
+}
+
+function onGuidedInput(input) {
+  const fw = guidedWord();
+  if (!fw) { input.value = ''; return; }
+
+  const typed = norm(input.value);
+  let ok = 0;
+  while (ok < typed.length && typed[ok] === fw.answer[ok]) ok++;
+
+  if (ok < typed.length) {
+    fw.el.classList.remove('fw-wrong');
+    void fw.el.offsetWidth;
+    fw.el.classList.add('fw-wrong');
+  }
+  setGuidedProgress(fw, ok);
+}
+
+function setGuidedProgress(fw, count) {
+  fw.typed = count;
+  fw.idle  = 0;
+  document.getElementById('gameInput').value = fw.card.english.slice(0, count);
+  renderSlots(fw);
+  if (count < fw.answer.length) return;
+
+  document.getElementById('gameInput').value = '';
+  window.speechSynthesis?.cancel();
+  speak(fw.card.english, 'en-US', 0.8);
+  G.spawnTimer = -900;
+  handleCorrect(fw, Math.max(2, 10 - fw.hints * 2));
+}
+
+function giveHint() {
+  const fw = guidedWord();
+  if (!fw || G.paused) return;
+  fw.hints++;
+  setGuidedProgress(fw, fw.typed + 1);
+}
+
+function replayGuided() {
+  const fw = guidedWord();
+  if (!fw || G.paused) return;
+  window.speechSynthesis?.cancel();
+  speak(fw.card.english, 'en-US', 0.7);
+}
+
+// Never auto-reveals the last letter, so the learner always finishes the word.
+function updateGuided(dt) {
+  const fw = guidedWord();
+  if (!fw) return;
+  fw.idle += dt;
+  if (fw.idle >= AUTO_HINT_SEC && fw.typed < fw.answer.length - 1) giveHint();
 }
 
 /* ================================================================
@@ -714,10 +831,8 @@ function spawnFloat(x, y, text) {
 function togglePause() {
   if (G.over) return;
   G.paused = !G.paused;
-  if (G.mode === 'learn') {
-    if (G.paused) window.speechSynthesis?.pause();
-    else window.speechSynthesis?.resume();
-  }
+  if (G.paused) window.speechSynthesis?.pause();
+  else window.speechSynthesis?.resume();
   document.getElementById('pauseOverlay').classList.toggle('hidden', !G.paused);
   document.getElementById('pauseBtn').textContent = G.paused ? '▶' : '⏸';
   if (!G.paused && G.mode !== 'learn') document.getElementById('gameInput').focus();
@@ -860,6 +975,14 @@ document.addEventListener('keydown', e => {
 // Also handle Escape even when input is focused
 document.getElementById('gameInput')?.addEventListener('keydown', e => {
   if (e.key === 'Escape') togglePause();
+});
+
+/* The on-screen keyboard covers fixed elements on iOS, so follow the visible area */
+window.visualViewport?.addEventListener('resize', () => {
+  const screen = document.getElementById('gameScreen');
+  screen.style.height = window.visualViewport.height + 'px';
+  screen.style.bottom = 'auto';
+  window.scrollTo(0, 0);
 });
 
 /* Re-focus input whenever user clicks/taps field area */
