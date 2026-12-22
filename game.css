@@ -580,6 +580,37 @@ kbd {
 #gameScreen.learn-mode .combo-wrap      { display: none !important; }
 #gameScreen.learn-mode .acc-wrap        { display: none !important; }
 
+/* ---- Guided mode ---- */
+.lives { white-space: nowrap; }
+.fw.fw-guided { max-width: calc(100vw - 16px); min-width: 220px; padding: 16px 18px; gap: 8px; }
+.fw.fw-guided .fw-vi { font-size: 1.3rem; }
+
+.fw-slots { display: flex; gap: 6px; justify-content: center; }
+.slot {
+  width: 32px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border-bottom: 3px solid #64809f;
+  font-size: 1.5rem; font-weight: 800; color: #fff;
+}
+.slot-on { border-color: var(--green); color: var(--green); }
+
+.fw-wrong .fw-slots { animation: slotShake .3s ease; }
+@keyframes slotShake {
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+.guided-btns { display: none; gap: 8px; }
+.guided-mode .guided-btns { display: flex; }
+.guided-mode .type-area { height: auto; }
+.guided-btn {
+  flex: 1; min-height: 44px;
+  background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  font-size: .95rem; font-weight: 700;
+}
+.guided-hint { background: var(--yellow); color: #1c1200; }
+
 /* ---- Typing Area ---- */
 .type-area {
   height: var(--type-h);

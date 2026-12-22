@@ -1,0 +1,26 @@
+{"skill": "0c962cd2.d3a55530", 
+  "harness": "1.1",
+  "name": "Từ vựng cơ khí",
+  "prompt": "Tiện ích trên màn hình iPhone hiển thị từ mới tiếng Anh ngắn, dễ học, mỗi khi mở khóa màn hình, hoặc tùy chọn chế độ thay đổi theo giây hoặc phút",
+  "look": {
+    "level": 2,
+    "style": "Flashcard tile",
+    "idea": "Một từ tiếng Anh ngắn cùng nghĩa và cách đọc",
+    "hero": "Từ tiếng Anh, chữ lớn, có phiên âm và nghĩa",
+    "archetype": "headline",
+    "palette": "light orange with dark brown ink, deep brown with cream ink in dark mode",
+    "type": "rounded, word bold"
+  },
+  "hosts": [],
+  "location": false,
+  "settings": [],
+  "connector": null,
+  "updates": [
+    {
+      "kind": "clock",
+      "origin": "asked",
+      "words": "thay đổi theo giây hoặc phút",
+      "every": 15
+    }
+  ]
+}
