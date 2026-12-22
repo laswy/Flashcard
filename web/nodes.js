@@ -73,7 +73,11 @@ function draw(node, parent, act) {
   }
   if (node.type === "Link") {   // đường dẫn đọc phát âm thì đọc ngay, không rời trang
     el.href = p.url;
-    if (p.url.startsWith(SPEAK)) el.onclick = e => { e.preventDefault(); speak(decodeURIComponent(p.url.slice(SPEAK.length))); };
+    if (p.url.startsWith(SPEAK)) el.onclick = e => {
+      e.preventDefault();
+      const [word, ...rest] = p.url.slice(SPEAK.length).split("/");
+      if (rest.includes("auto")) toggleAuto(); else speak(decodeURIComponent(word));
+    };
   }
   if (node.type === "ZStack") {
     st.display = "grid"; st.placeItems = "center";

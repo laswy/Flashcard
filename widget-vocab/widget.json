@@ -2,7 +2,7 @@
  "skill": "0c962cd2.fe42aeb7",
  "harness": "1.1",
  "name": "Thú cưng từ vựng",
- "prompt": "Thú cưng trên màn hình iPhone thay cho tiện ích từ vựng cũ: chọn được thú cưng, thú cưng biết no và biết đói, cho nó ăn bằng cách kiểm tra từ vựng và thuộc từ đó. Hiển thị từ mới tiếng Anh ngắn, dễ học, tùy chọn thay đổi theo phút, thêm chế độ mỗi 1 phút, 30 giây và 10 giây để học khi đang online. Cho ăn và ôn thêm hỏi liên tiếp chứ không phải từng từ, cho ăn phải lâu no hơn. Ăn nhiều và đầy đủ thì thú cưng tăng cân, bỏ đói thì giảm cân gấp đôi. Chỉ có từ, không có ví dụ, và 1000 từ vựng. Đồng bộ tiến độ với bản web của widget. Nghe được phát âm",
+ "prompt": "Thú cưng trên màn hình iPhone thay cho tiện ích từ vựng cũ: chọn được thú cưng, thú cưng biết no và biết đói, cho nó ăn bằng cách kiểm tra từ vựng và thuộc từ đó. Hiển thị từ mới tiếng Anh ngắn, dễ học, tùy chọn thay đổi theo phút, thêm chế độ mỗi 1 phút, 30 giây và 10 giây để học khi đang online. Cho ăn và ôn thêm hỏi liên tiếp chứ không phải từng từ, cho ăn phải lâu no hơn. Ăn nhiều và đầy đủ thì thú cưng tăng cân, bỏ đói thì giảm cân gấp đôi. Chỉ có từ, không có ví dụ, và 1000 từ vựng. Đồng bộ tiến độ với bản web của widget. Nghe được phát âm, có chế độ tự động đọc",
  "look": {
   "level": 4,
   "style": "Pixel pet",
