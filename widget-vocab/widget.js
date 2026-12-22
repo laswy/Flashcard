@@ -1006,6 +1006,8 @@ const BURST = 30, BURST_TALL = 20;      // iOS chỉ nhận số hình có hạn
 const SLOW = 30;                        // hết đợt nhanh thì đổi mỗi 30 phút
 const AHEAD = 120;                      // phút xếp sẵn cho 2 lần refreshMinutes
 const FULL_FOOD = 5, BITE = 30 * 60000, GAIN = 0.25; // 5 phần ăn, mỗi phần no 30 phút; mỗi từ đúng được 1/4 phần
+const KG = { min: 2, max: 20, word: 0.05, hungryHour: 0.1 };   // mỗi từ đúng +0,05 kg; đói hẳn thì mỗi giờ giảm gấp đôi
+const BUILDS = [{ under: 4, name: "Gầy", wide: -1 }, { under: 8, name: "Vừa", wide: 0 }, { under: 14, name: "Mập", wide: 1 }, { under: Infinity, name: "Béo ú", wide: 2 }];
 const LEARNING = 6, HITS = 2;           // học 6 từ một lúc, đúng 2 lần thì thuộc
 const ASKING = 10 * 60000, SAYING = 60000;
 const SPRITES = {   // 23 hàng x 20 cột. E F B: mắt, T: chỗ rơi nước mắt
@@ -1015,10 +1017,10 @@ const SPRITES = {   // 23 hàng x 20 cột. E F B: mắt, T: chỗ rơi nước 
   rabbit: "....KKK......KKK..../...KGPGK....KGPGK.../...KGPGK....KGPGK.../...KGPGK....KGPGK.../...KGPGK....KGPGK.../...KGPGGKKKKGGPGK.../...KGGGGGGGGGGGGK.../..KGGGGGGGGGGGGGGK../..KGGGGGGGGGGGGGGK../..KGGGGGGGGGGGGGGK../..KGGEEGGGGGGEEGGK../..KGGFBGGGGGGFBGGK../..KGPTGGGNNGGGGPGK../..KGGGGGSKKSGGGGGK../...KGGGGGGGGGGGGK.../....KKGGGGGGGGKK..../...KSGGGYYYYGGGSK.../..KSGGGYYYYYYGGGSK../..KGGGGYYYYYYGGGGKK./..KGGGGYYYYYYGGGGKGK/...KGGGGYYYYGGGGKKK./....KKGGKKKKGGKK..../......KK....KK......",
 };
 const PETS = [
-  { name: "Mèo", art: "cat", lid: "G", colors: { G: "#8FA3BF", S: "#7388A6", W: "#F7F4EC", P: "#F2A0A8", N: "#E8798A", Y: "#FFC93C", H: "#FFE79A", O: "#F29F05" } },
-  { name: "Cú", art: "owl", lid: "W", colors: { G: "#E8772E", S: "#B9531A", W: "#FFF6E6", Y: "#FFD9A0", N: "#F2B705" } },
-  { name: "Cún", art: "dog", lid: "G", colors: { G: "#D9A066", S: "#8A5A34", W: "#FFF3E0", N: "#3A2A2A" } },
-  { name: "Thỏ", art: "rabbit", lid: "G", colors: { G: "#F4EFF2", S: "#D9CDD6", Y: "#FFFFFF", P: "#F5A9B8", N: "#E8798A" } },
+  { name: "Mèo", art: "cat", body: 16, lid: "G", colors: { G: "#8FA3BF", S: "#7388A6", W: "#F7F4EC", P: "#F2A0A8", N: "#E8798A", Y: "#FFC93C", H: "#FFE79A", O: "#F29F05" } },
+  { name: "Cú", art: "owl", body: 12, lid: "W", colors: { G: "#E8772E", S: "#B9531A", W: "#FFF6E6", Y: "#FFD9A0", N: "#F2B705" } },
+  { name: "Cún", art: "dog", body: 16, lid: "G", colors: { G: "#D9A066", S: "#8A5A34", W: "#FFF3E0", N: "#3A2A2A" } },
+  { name: "Thỏ", art: "rabbit", body: 16, lid: "G", colors: { G: "#F4EFF2", S: "#D9CDD6", Y: "#FFFFFF", P: "#F5A9B8", N: "#E8798A" } },
 ];
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
 const system = ({ ground = { light: "#FFFFFF", dark: "#1F1F1F" }, well = { light: "#F4F4F4", dark: "#2C2C2C" }, ink = { light: "#1A1A1A", dark: "#EFEFEF" }, gray = { light: "#1A1A1AB3", dark: "#EFEFEFB3" }, accent = ink, muted = { light: "#1A1A1A9E", dark: "#EFEFEF8C" } } = {}) => {
@@ -1044,11 +1046,31 @@ const parts = ctx => Math.ceil(food(ctx) - 0.001);
 const MOODS = ["Đói quá!", "Đang đói", "Hơi đói", "Vui vẻ", "Vui vẻ", "No bụng"];
 const fresh = ctx => !!ctx.state.say && ctx.now - ctx.state.sayAt < SAYING;
 const moodOf = ctx => (fresh(ctx) ? ctx.state.say : MOODS[parts(ctx)]);
+function hungryHours(from, to) {   // chỉ tính 7 giờ đến 22 giờ: ban đêm thú cưng ngủ, không sụt cân
+  let ms = 0;
+  const d = new Date(from), day = n => h => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, h).getTime();
+  for (let n = 0; n < 15 && day(n)(7) < to; n++) ms += Math.max(0, Math.min(to, day(n)(22)) - Math.max(from, day(n)(7)));
+  return ms / 3600000;
+}
+const weight = ctx => { const s = ctx.state, fed = s.at || ctx.now; return Math.max(KG.min, s.kg - KG.hungryHour * hungryHours(fed + s.food * BITE, ctx.now)); };
+const kilos = ctx => weight(ctx).toFixed(1).replace(".", ",") + " kg";
+const buildOf = ctx => BUILDS.find(b => weight(ctx) < b.under);
+const GRID = 24;   // 20 cột và chỗ cho bụng to thêm 2 cột mỗi bên
+function shapeOf(pet, wide) {   // nới hoặc bóp phần thân ở giữa, giữ nguyên đầu
+  const rows = SPRITES[pet.art].split("/").map((row, y) => {
+    if (y >= pet.body) row = wide < 0 ? row.slice(0, 9) + row.slice(11) : row.slice(0, 9) + row[9].repeat(1 + wide) + row[10].repeat(1 + wide) + row.slice(11);
+    const side = ".".repeat((GRID - row.length) / 2);
+    return side + row + side;
+  });
+  const neck = pet.body - 1, first = rows[pet.body], from = first.indexOf("K"), to = first.lastIndexOf("KG") < from ? first.lastIndexOf("K") : first.lastIndexOf("SK") + 1;
+  if (wide > 0) rows[neck] = [...rows[neck]].map((c, x) => (c === "." && x > from && x < to ? "K" : c)).join("");   // viền vai
+  return rows.join("");
+}
 function drawPet(ctx, cell) {
   const pet = petOf(ctx), n = parts(ctx), joy = fresh(ctx) && ctx.state.right, G = pet.colors[pet.lid], dark = "#1E1A26";
   const eyes = joy ? { E: dark, F: G, B: G } : n <= 1 ? { E: G, F: dark, B: dark } : { E: dark, F: dark, B: "#FFFFFF" };
   const colors = { ...pet.colors, K: "#2B2430", ...eyes, T: n === 0 && !joy ? "#3FA7F5" : G };
-  return Dots({ data: SPRITES[pet.art].replaceAll("/", "").split("").map(c => colors[c] ?? null), columns: 20, gap: 0, shape: "square", width: 20 * cell, height: 23 * cell, label: pet.name + ", " + moodOf(ctx) });
+  return Dots({ data: shapeOf(pet, buildOf(ctx).wide).split("").map(c => colors[c] ?? null), columns: GRID, gap: 0, shape: "square", width: GRID * cell, height: 23 * cell, label: pet.name + ", " + moodOf(ctx) + ", " + kilos(ctx) });
 }
 const meal = (ctx, size) => HStack({ spacing: 3 }, Array.from({ length: FULL_FOOD }, (_, i) => {   // chấm đang đầy dần lớn lên từ giữa
   const part = Math.max(0, Math.min(1, food(ctx) - i)), quarter = Math.ceil(part * 4 - 0.004) / 4;
@@ -1069,8 +1091,9 @@ function fillBatch(s) { while (s.batch.length < LEARNING && s.seen < WORDS.lengt
 function ask(ctx) {
   const s = ctx.state, now = s.quiz ? s.quiz.word : shown(ctx), old = [];
   for (let i = 0; i < s.seen; i++) if (!s.batch.includes(i) && i !== now) old.push(i);
-  const review = old.length > 0 && (!s.batch.length || Math.random() < 0.25);   // thỉnh thoảng ôn từ đã thuộc
-  const fromBatch = s.batch.filter(i => i !== now), word = any(review ? old : fromBatch.length ? fromBatch : s.batch);
+  const fromBatch = s.batch.filter(i => i !== now);
+  const review = old.length > 0 && (!fromBatch.length || Math.random() < 0.25);   // thỉnh thoảng ôn từ đã thuộc
+  const word = any(review ? old : fromBatch.length ? fromBatch : s.batch);
   const picks = [word], same = WORDS.map((w, i) => i).filter(i => WORDS[i][3] === WORDS[word][3]);
   while (picks.length < 4) { const i = any(same); if (!picks.some(p => WORDS[p][2] === WORDS[i][2])) picks.push(i); }
   const at = Math.floor(Math.random() * 4); [picks[0], picks[at]] = [picks[at], picks[0]];
@@ -1079,7 +1102,7 @@ function ask(ctx) {
 
 widget = {
   layout: 2,
-  initialState: { every: 15, pet: 0, food: 2, at: 0, batch: [0, 1, 2, 3, 4, 5], seen: 6, hits: {}, quiz: null, show: 0, say: "", sayAt: 0, right: false, quickAt: 0 },
+  initialState: { every: 15, pet: 0, food: 2, kg: 5, at: 0, batch: [0, 1, 2, 3, 4, 5], seen: 6, hits: {}, quiz: null, show: 0, say: "", sayAt: 0, right: false, quickAt: 0 },
   refreshMinutes: AHEAD / 2,
   leftOut: { small: ["pace"] },
   async load(ctx) { if (!ctx.state.at) ctx.state.at = ctx.now; },
@@ -1099,6 +1122,7 @@ widget = {
         return;
       }
       s.say = full ? "No căng!" : "Ngon quá!";
+      s.kg = Math.min(KG.max, weight(ctx) + KG.word);
       s.food = Math.min(FULL_FOOD, food(ctx) + GAIN); s.at = ctx.now;
       if (s.batch.includes(word)) {
         s.hits[word] = (s.hits[word] || 0) + 1;
@@ -1144,18 +1168,18 @@ widget = {
         const wrong = quiz.miss ?? quiz.picks.find(i => i !== quiz.word);
         return VStack(col, HStack({ align: "top", spacing: 4, ...WIDE }, word(en.length > 9 ? 15 : 17, { lineLimit: en.includes(" ") ? 2 : 1, height: 36 }), VStack({ margin: { top: -4, trailing: -4 } }, stop)), gap(4), VStack({ spacing: 8, margin: LOW, ...WIDE }, quiz.picks.filter(i => i === quiz.word || i === wrong).map(choice)));
       }
-      return VStack(col, HStack({ align: "top", spacing: 8, ...WIDE }, pet(2.4), VStack({ align: "leading", spacing: 8, ...LEFT }, meal(ctx, 10),
+      return VStack(col, HStack({ align: "top", spacing: 8, ...WIDE }, pet(2.3), VStack({ align: "leading", spacing: 8, ...LEFT }, meal(ctx, 9),
         Button({ action: "feed" }, Icon("bowl-food", { font: 17, style: "fill", color: root.containerBackground.linear[0], label: feed, ...WIDE, height: 36, background: INK, clip: "capsule" })))),
         gap(4), word(17), means(15, { padding: { top: 6 } }));
     }
     if (f === "medium") {
       if (quiz) return VStack(col, HStack({ align: "top", spacing: 8, ...WIDE }, word(28, { height: 34 }), VStack({ height: 34 }, meal(ctx, 11)), VStack({ margin: { top: -4, trailing: -4 } }, stop)), gap(4), grid(quiz.picks));
-      return HStack({ ...root, spacing: 16 }, VStack({ spacing: 6, width: 84 }, pet(3.6), t(moodOf(ctx), 15, "semibold", { minScale: 0.8 }), meal(ctx, 11)),
-        VStack({ align: "leading", spacing: 0, ...FULL }, word(20), sound(15, { padding: { top: 6 } }), means(15, { padding: { top: 6 } }), gap(4),
+      return HStack({ ...root, spacing: 16 }, VStack({ spacing: 6, width: 86 }, pet(3.55), t(moodOf(ctx), 15, "semibold", { minScale: 0.8 }), meal(ctx, 11)),
+        VStack({ align: "leading", spacing: 0, ...FULL }, HStack({ align: "baseline", spacing: 8, ...WIDE }, word(20), second(kilos(ctx), 15, { fixedSize: true })), sound(15, { padding: { top: 6 } }), means(15, { padding: { top: 6 } }), gap(4),
           HStack({ spacing: 8, margin: { trailing: -4, bottom: -4 }, ...WIDE }, main(feed, "feed", undefined, { ...WIDE, height: 32, padding: { horizontal: 4 } }), pace(paceName(s), { width: 106, height: 32 }))));
     }
     const xl = f === "extraLarge", cell = xl ? 6.6 : 4.4;
-    const head = HStack({ spacing: 16, ...WIDE }, pet(cell), VStack({ align: "leading", spacing: 8, ...LEFT }, t(moodOf(ctx), 28, "bold", { minScale: 0.7 }), meal(ctx, 16), second("Đã thuộc " + known(s) + "/" + WORDS.length)));
+    const head = HStack({ spacing: 16, ...WIDE }, pet(cell), VStack({ align: "leading", spacing: 6, ...LEFT }, t(moodOf(ctx), 28, "bold", { minScale: 0.7 }), meal(ctx, 16), second(buildOf(ctx).name + " · " + kilos(ctx)), second("Đã thuộc " + known(s) + "/" + WORDS.length)));
     const lesson = [word(xl ? 34 : 28), sound(xl ? 17 : 15, { padding: { top: 6 } })];
     const list = n => VStack({ align: "leading", spacing: 12, ...LEFT }, t("Đang học", 17, "semibold", LEFT), s.batch.filter(i => i !== shown(ctx) || quiz).slice(0, n).map(i => HStack({ spacing: 8, ...WIDE }, t(WORDS[i][0], 15, "semibold", { width: 140, frameAlign: "leading" }), second(quiz ? "" : WORDS[i][2], 15, { lineLimit: 1, minScale: 0.7, ...LEFT }), second((s.hits[i] || 0) + "/" + HITS))));
     return VStack(col, head, gap(12), quiz ? HStack({ align: "top", spacing: 8, ...WIDE }, VStack({ align: "leading", spacing: 0, ...LEFT }, lesson), stop) : lesson, quiz ? null : means(20, { padding: { top: 6 } }), xl ? [gap(16), list(quiz ? 4 : 5)] : null, gap(12),
