@@ -21,17 +21,20 @@ function Read-Words {
 }
 
 function Read-Settings {
-    $settings = @{ Seconds = 60; Pixel = 4; Mini = $false; Right = $null; Bottom = $null }
+    $settings = @{ Seconds = 60; Pixel = 4; Mini = $false; ShowPet = $true; ShowExample = $true; Right = $null; Bottom = $null }
     if (Test-Path -LiteralPath $SettingsPath) {
         try {
             $saved = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($Intervals.Values -contains $saved.Seconds) { $settings.Seconds = [int]$saved.Seconds }
             if ($Sizes.Values -contains $saved.Pixel) { $settings.Pixel = [int]$saved.Pixel }
-            $settings.Mini = [bool]$saved.Mini
+            foreach ($key in 'Mini', 'ShowPet', 'ShowExample') {
+                if ($null -ne $saved.$key) { $settings[$key] = [bool]$saved.$key }
+            }
             if ($null -ne $saved.Right -and $null -ne $saved.Bottom) {
                 $settings.Right  = [double]$saved.Right
                 $settings.Bottom = [double]$saved.Bottom
             }
+            if (-not $settings.ShowPet) { $settings.Mini = $false }
         } catch { Write-Warning "Bỏ qua cài đặt bị hỏng: $_" }
     }
     $settings
@@ -78,7 +81,8 @@ $SpriteRows = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'sprite.txt') 
         SizeToContent="WidthAndHeight" FontFamily="Segoe UI" UseLayoutRounding="True">
   <StackPanel Width="260">
     <Border x:Name="Bubble" Background="#FFFFFDF7" BorderBrush="#FF2B2430" BorderThickness="2"
-            CornerRadius="14" Padding="14,10,14,12" Margin="0,0,0,8" Cursor="SizeAll">
+            CornerRadius="14" Padding="14,10,14,12" Margin="0,0,0,8" Cursor="SizeAll"
+            ToolTip="Kéo: di chuyển. Chuột phải: tùy chọn.">
       <StackPanel>
         <TextBlock x:Name="WordText" FontSize="24" FontWeight="Bold" Foreground="#FF2B2430" TextWrapping="Wrap"/>
         <TextBlock x:Name="IpaText" FontSize="14" Foreground="#FF6B6275"/>
@@ -175,9 +179,26 @@ function Set-PetSize([int]$Pixel) {
     $Ui.Pet.Width   = $SpriteRows[0].Length * $Pixel
     $Ui.Pet.Height  = $SpriteRows.Count * $Pixel
 }
-function Set-Mini([bool]$Mini) {
-    $Settings.Mini = $Mini
-    $Ui.Bubble.Visibility = if ($Mini) { 'Collapsed' } else { 'Visible' }
+function Get-Visibility([bool]$Shown) { if ($Shown) { 'Visible' } else { 'Collapsed' } }
+function Update-View {
+    $Ui.Bubble.Visibility = Get-Visibility (-not $Settings.Mini)
+    $Ui.Pet.Visibility    = Get-Visibility $Settings.ShowPet
+    $Ui.ExampleText.Visibility = $Ui.ExampleViText.Visibility = Get-Visibility $Settings.ShowExample
+}
+# The bubble and the pet are never both hidden, or nothing would be left to right-click.
+function Switch-Mini {
+    $Settings.Mini = -not $Settings.Mini
+    if ($Settings.Mini) { $Settings.ShowPet = $true }
+    Update-View; Save-Settings
+}
+function Switch-Pet {
+    $Settings.ShowPet = -not $Settings.ShowPet
+    if (-not $Settings.ShowPet) { $Settings.Mini = $false }
+    Update-View; Save-Settings
+}
+function Switch-Example {
+    $Settings.ShowExample = -not $Settings.ShowExample
+    Update-View; Save-Settings
 }
 
 $Ui.Pet.Source = $OpenFrame
@@ -231,7 +252,7 @@ function Move-Pet {
     $false
 }
 $Ui.Pet.Add_MouseLeftButtonDown({
-    if (Move-Pet) { Set-Mini (-not $Settings.Mini); Save-Settings }
+    if (Move-Pet) { Switch-Mini }
 })
 $Ui.Bubble.Add_MouseLeftButtonDown({ [void](Move-Pet) })
 $Ui.NextButton.Add_Click({ Skip-Word })
@@ -272,21 +293,25 @@ $SizeMenu = New-MenuEntry 'Cỡ thú cưng'
 foreach ($label in $Sizes.Keys) {
     [void]$SizeMenu.Items.Add((New-MenuEntry $label { Set-PetSize ([int]$this.Tag); Save-Settings } $Sizes[$label]))
 }
-$MiniItem    = New-MenuEntry 'Mini (chỉ hiện thú cưng)' { Set-Mini (-not $Settings.Mini); Save-Settings }
+$ExampleItem = New-MenuEntry 'Hiện câu ví dụ' { Switch-Example }
+$PetItem     = New-MenuEntry 'Hiện thú cưng' { Switch-Pet }
+$MiniItem    = New-MenuEntry 'Mini (chỉ hiện thú cưng)' { Switch-Mini }
 $StartupItem = New-MenuEntry 'Mở cùng Windows' { Set-Startup (-not (Test-Path -LiteralPath $ShortcutPath)) }
-foreach ($item in $PaceMenu, $SizeMenu, $MiniItem, $StartupItem) { [void]$Menu.Items.Add($item) }
+foreach ($item in $PaceMenu, $SizeMenu, $ExampleItem, $PetItem, $MiniItem, $StartupItem) { [void]$Menu.Items.Add($item) }
 [void]$Menu.Items.Add((New-Object Windows.Controls.Separator))
 [void]$Menu.Items.Add((New-MenuEntry 'Thoát' { $Window.Close() }))
 $Menu.Add_Opened({
     foreach ($item in $PaceMenu.Items) { $item.IsChecked = $item.Tag -eq $Settings.Seconds }
     foreach ($item in $SizeMenu.Items) { $item.IsChecked = $item.Tag -eq $Settings.Pixel }
+    $ExampleItem.IsChecked = $Settings.ShowExample
+    $PetItem.IsChecked     = $Settings.ShowPet
     $MiniItem.IsChecked    = $Settings.Mini
     $StartupItem.IsChecked = Test-Path -LiteralPath $ShortcutPath
 })
 $Window.ContextMenu = $Menu
 
 Set-PetSize $Settings.Pixel
-Set-Mini $Settings.Mini
+Update-View
 Skip-Word
 $BlinkTimer.Start()
 try { [void]$Window.ShowDialog() }
