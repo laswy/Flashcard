@@ -2,7 +2,7 @@
 const AUTO_KEY = "vocab-pet-auto";
 let autoNow = false;
 try { autoNow = localStorage.getItem(AUTO_KEY) === "1"; } catch {}
-const autoOn = () => autoNow;
+function autoOn() { return autoNow; }
 function setAuto(on) {
   autoNow = on;
   try { localStorage.setItem(AUTO_KEY, on ? "1" : "0"); } catch {}
