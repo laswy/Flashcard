@@ -1,0 +1,62 @@
+// Chạy widget-vocab/widget.js trên trình duyệt: giữ trạng thái, gọi hành động khi chạm, vẽ lại theo giờ.
+const SAVE_KEY = "vocab-pet-state";
+const FAMILY = "extraLarge", WIDTH = 342, HEIGHT = 554, EDGE = 16;
+const stage = document.getElementById("widget");
+let drawn = "";
+
+function readState() {
+  const start = structuredClone(widget.initialState);
+  try { return { ...start, ...JSON.parse(localStorage.getItem(SAVE_KEY)) }; } catch { return start; }
+}
+function saveState(state) {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}   // trình duyệt chặn lưu: vẫn học được, tải lại thì mất
+}
+let state = readState();
+const context = () => ({ state, family: FAMILY, width: WIDTH, height: HEIGHT, now: Date.now(), locale: navigator.language, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, process: "app", isPreview: false });
+
+async function run(step, args) {
+  const ctx = context();
+  const done = step(ctx, args);
+  paint();   // hiện kết quả ngay, không đợi máy chủ
+  await done;
+  saveState(ctx.state);
+  paint();
+}
+const tap = (name, args) => run(widget.actions[name], args);
+
+function paint() {
+  const tree = widget.render(context()), look = JSON.stringify([tree, darkMode.matches]);
+  if (look === drawn) return;
+  drawn = look;
+  const focus = [...stage.querySelectorAll("button")].indexOf(document.activeElement);
+  const root = draw({ ...tree, props: { ...tree.props, padding: tree.props.padding + EDGE } }, "VStack", tap);
+  root.style.height = "100%";
+  stage.replaceChildren(root);
+  fitTexts(stage);
+  if (focus >= 0) stage.querySelectorAll("button")[focus]?.focus();
+}
+function place() {   // cùng một bố cục với widget, phóng cho vừa màn hình
+  const scale = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT);
+  Object.assign(stage.style, { width: WIDTH + "px", height: HEIGHT + "px", left: (innerWidth - WIDTH * scale) / 2 + "px", top: (innerHeight - HEIGHT * scale) / 2 + "px", transform: `scale(${scale})` });
+}
+
+addEventListener("resize", place);
+addEventListener("storage", e => { if (e.key === SAVE_KEY) { state = readState(); paint(); } });
+darkMode.addEventListener("change", paint);
+setInterval(paint, 1000);
+const pull = ctx => sync(ctx, true);   // gửi việc còn chờ, hoặc nhận bản mới
+document.addEventListener("visibilitychange", () => { if (!document.hidden) run(pull); });
+addEventListener("online", () => run(pull));
+setInterval(() => { if (SYNC && !document.hidden) run(pull); }, 15000);
+
+async function start(ctx) {
+  await widget.load(ctx);
+  const s = ctx.state;
+  if (!SYNC || s.v || !START_KNOWN) return;
+  s.seen = Math.min(WORDS.length, START_KNOWN); s.batch = []; s.hits = {};
+  fillBatch(s);
+  act(s, { pet: s.pet, at: ctx.now });
+  await sync(ctx, true);
+}
+place();
+run(start);

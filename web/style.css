@@ -1,0 +1,18 @@
+:root { --ground: #FFC79B; }
+@media (prefers-color-scheme: dark) { :root { --ground: #3C1E01; } }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--ground);
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, sans-serif;
+  overflow: hidden;
+}
+#widget { position: absolute; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
+button {
+  appearance: none; border: 0; padding: 0; margin: 0; background: none;
+  color: inherit; font: inherit; text-align: inherit; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+button:active { opacity: .6; }
+button:disabled { opacity: .35; cursor: default; }
+button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; border-radius: 12px; }
