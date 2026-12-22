@@ -1,8 +1,8 @@
 {
- "skill": "0c962cd2.f425fd63",
+ "skill": "0c962cd2.f73f9547",
  "harness": "1.1",
  "name": "Thú cưng từ vựng",
- "prompt": "Thú cưng trên màn hình iPhone thay cho tiện ích từ vựng cũ: chọn được thú cưng, thú cưng biết no và biết đói, cho nó ăn bằng cách kiểm tra từ vựng và thuộc từ đó. Hiển thị từ mới tiếng Anh ngắn, dễ học, tùy chọn thay đổi theo phút. Chỉ có từ, không có ví dụ, và 1000 từ vựng",
+ "prompt": "Thú cưng trên màn hình iPhone thay cho tiện ích từ vựng cũ: chọn được thú cưng, thú cưng biết no và biết đói, cho nó ăn bằng cách kiểm tra từ vựng và thuộc từ đó. Hiển thị từ mới tiếng Anh ngắn, dễ học, tùy chọn thay đổi theo phút, thêm chế độ mỗi 1 phút, 30 giây và 10 giây để học khi đang online. Cho ăn và ôn thêm hỏi liên tiếp chứ không phải từng từ, cho ăn phải lâu no hơn. Chỉ có từ, không có ví dụ, và 1000 từ vựng",
  "look": {
   "level": 4,
   "style": "Pixel pet",

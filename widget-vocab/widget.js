@@ -1001,9 +1001,11 @@ Cross-docking|krɔːs ˈdɑːkɪŋ|Chuyển tải trực tiếp|L
 Expensive|ɪkˈspensɪv|Đắt|F
 Incoming Quality|ˈɪnkʌmɪŋ ˈkwɑːləti|Chất lượng hàng đầu vào|Q
 `.trim().split("\n").map(line => line.split("|"));
-const PACES = [5, 15, 30, 60];          // phút
+const PACES = [1 / 6, 0.5, 1, 5, 15, 30, 60];   // phút: 10 giây, 30 giây, 1 phút...
+const BURST = 30, BURST_TALL = 20;      // iOS chỉ nhận số hình có hạn, nên nhịp dưới 5 phút chạy một đợt từng này từ sau mỗi lần chạm
+const SLOW = 30;                        // hết đợt nhanh thì đổi mỗi 30 phút
 const AHEAD = 120;                      // phút xếp sẵn cho 2 lần refreshMinutes
-const FULL_FOOD = 5, BITE = 2 * 3600000; // 5 phần ăn, mỗi phần no 2 giờ
+const FULL_FOOD = 5, BITE = 30 * 60000, GAIN = 0.25; // 5 phần ăn, mỗi phần no 30 phút; mỗi từ đúng được 1/4 phần
 const LEARNING = 6, HITS = 2;           // học 6 từ một lúc, đúng 2 lần thì thuộc
 const ASKING = 10 * 60000, SAYING = 60000;
 const SPRITES = {   // 23 hàng x 20 cột. E F B: mắt, T: chỗ rơi nước mắt
@@ -1048,56 +1050,73 @@ function drawPet(ctx, cell) {
   const colors = { ...pet.colors, K: "#2B2430", ...eyes, T: n === 0 && !joy ? "#3FA7F5" : G };
   return Dots({ data: SPRITES[pet.art].replaceAll("/", "").split("").map(c => colors[c] ?? null), columns: 20, gap: 0, shape: "square", width: 20 * cell, height: 23 * cell, label: pet.name + ", " + moodOf(ctx) });
 }
-const meal = (ctx, size) => HStack({ spacing: 3 }, Array.from({ length: FULL_FOOD }, (_, i) => Circle({ width: size, height: size, fill: i < parts(ctx) ? accent : { color: INK, opacity: 0.18 }, label: i ? undefined : "No " + parts(ctx) + " trên " + FULL_FOOD })));
+const meal = (ctx, size) => HStack({ spacing: 3 }, Array.from({ length: FULL_FOOD }, (_, i) => {   // chấm đang đầy dần lớn lên từ giữa
+  const part = Math.max(0, Math.min(1, food(ctx) - i)), quarter = Math.ceil(part * 4 - 0.004) / 4;
+  return ZStack({ width: size, height: size, label: i ? undefined : "No " + parts(ctx) + " trên " + FULL_FOOD }, Circle({ width: size, height: size, fill: { color: INK, opacity: 0.18 } }), quarter ? Circle({ width: size * (0.4 + 0.6 * quarter), height: size * (0.4 + 0.6 * quarter), fill: accent }) : null);
+}));
 
 // ---- Từ đang học ----
 const slot = (now, every) => Math.floor(now / (every * 60000));
 const known = s => s.seen - s.batch.length;
-const shown = ctx => { const s = ctx.state; return fresh(ctx) ? s.show : s.batch.length ? s.batch[slot(ctx.now, s.every) % s.batch.length] : slot(ctx.now, s.every) % WORDS.length; };
+const secs = s => Math.round(s.every * 60), fast = s => secs(s) < 300, burst = ctx => (ctx.family === "extraLarge" ? BURST_TALL : BURST);
+const quick = ctx => fast(ctx.state) && ctx.now < ctx.state.quickAt + burst(ctx) * secs(ctx.state) * 1000;
+const turn = ctx => { const s = ctx.state; return fast(s) ? slot(ctx.now, SLOW) + Math.max(0, Math.min(burst(ctx), Math.floor((ctx.now - s.quickAt) / (secs(s) * 1000)))) : slot(ctx.now, s.every); };
+const shown = ctx => { const s = ctx.state; return fresh(ctx) ? s.show : s.batch.length ? s.batch[turn(ctx) % s.batch.length] : turn(ctx) % WORDS.length; };
+const paceName = s => (secs(s) < 60 ? secs(s) + " giây" : s.every + " phút");
 const asking = ctx => !!ctx.state.quiz && ctx.now - ctx.state.quiz.at < ASKING;
 const any = list => list[Math.floor(Math.random() * list.length)];
 function fillBatch(s) { while (s.batch.length < LEARNING && s.seen < WORDS.length) s.batch.push(s.seen++); }
 function ask(ctx) {
-  const s = ctx.state, now = shown(ctx), old = [];
+  const s = ctx.state, now = s.quiz ? s.quiz.word : shown(ctx), old = [];
   for (let i = 0; i < s.seen; i++) if (!s.batch.includes(i) && i !== now) old.push(i);
   const review = old.length > 0 && (!s.batch.length || Math.random() < 0.25);   // thỉnh thoảng ôn từ đã thuộc
   const fromBatch = s.batch.filter(i => i !== now), word = any(review ? old : fromBatch.length ? fromBatch : s.batch);
   const picks = [word], same = WORDS.map((w, i) => i).filter(i => WORDS[i][3] === WORDS[word][3]);
   while (picks.length < 4) { const i = any(same); if (!picks.some(p => WORDS[p][2] === WORDS[i][2])) picks.push(i); }
   const at = Math.floor(Math.random() * 4); [picks[0], picks[at]] = [picks[at], picks[0]];
-  s.quiz = { word, picks, at: ctx.now }; s.say = "";
+  s.quiz = { word, picks, at: ctx.now };
 }
 
 widget = {
   layout: 2,
-  initialState: { every: 15, pet: 0, food: 2, at: 0, batch: [0, 1, 2, 3, 4, 5], seen: 6, hits: {}, quiz: null, show: 0, say: "", sayAt: 0, right: false },
+  initialState: { every: 15, pet: 0, food: 2, at: 0, batch: [0, 1, 2, 3, 4, 5], seen: 6, hits: {}, quiz: null, show: 0, say: "", sayAt: 0, right: false, quickAt: 0 },
   refreshMinutes: AHEAD / 2,
   leftOut: { small: ["pace"] },
   async load(ctx) { if (!ctx.state.at) ctx.state.at = ctx.now; },
   actions: {
-    feed(ctx) { ask(ctx); },
+    feed(ctx) { ctx.state.say = ""; ctx.state.quiz = null; ask(ctx); },
+    stop(ctx) { ctx.state.quiz = null; ctx.state.say = ""; ctx.state.quickAt = ctx.now; },
     answer(ctx, args) {
       const s = ctx.state, quiz = s.quiz;
       if (!quiz) return;
+      if (quiz.miss !== undefined) return ask(ctx);   // đã xem đáp án đúng
       const word = quiz.word, right = args.pick === word, full = parts(ctx) >= FULL_FOOD;
-      s.quiz = null; s.show = word; s.sayAt = ctx.now; s.right = right;
+      s.show = word; s.sayAt = ctx.now; s.right = right;
       if (!right) {   // từ sai phải học lại từ đầu
         s.hits[word] = 0; s.say = "Chưa đúng";
         if (!s.batch.includes(word)) s.batch.push(word);
+        quiz.miss = args.pick; quiz.at = ctx.now;
         return;
       }
       s.say = full ? "No căng!" : "Ngon quá!";
-      s.food = Math.min(FULL_FOOD, food(ctx) + 1); s.at = ctx.now;
-      if (!s.batch.includes(word)) return;
-      s.hits[word] = (s.hits[word] || 0) + 1;
-      if (s.hits[word] >= HITS) { s.batch = s.batch.filter(i => i !== word); delete s.hits[word]; fillBatch(s); s.say = "Thuộc rồi!"; }
+      s.food = Math.min(FULL_FOOD, food(ctx) + GAIN); s.at = ctx.now;
+      if (s.batch.includes(word)) {
+        s.hits[word] = (s.hits[word] || 0) + 1;
+        if (s.hits[word] >= HITS) { s.batch = s.batch.filter(i => i !== word); delete s.hits[word]; fillBatch(s); s.say = "Thuộc rồi!"; }
+      }
+      ask(ctx);   // hỏi liên tiếp cho đến khi bấm dừng
     },
-    pace(ctx) { ctx.state.every = PACES[(PACES.indexOf(ctx.state.every) + 1) % PACES.length]; },
+    pace(ctx) {   // đợt nhanh đã hết: chạm để chạy lại, đang chạy: sang nhịp kế tiếp
+      const s = ctx.state;
+      if (!fast(s) || quick(ctx)) s.every = PACES[(PACES.findIndex(p => Math.round(p * 60) === secs(s)) + 1) % PACES.length];
+      s.quickAt = ctx.now; s.say = "";
+    },
     swap(ctx) { ctx.state.pet = (ctx.state.pet + 1) % PETS.length; },
   },
   timeline(ctx) {
-    const s = ctx.state, ms = s.every * 60000, end = ctx.now + AHEAD * 60000, out = [];
-    for (let at = (slot(ctx.now, s.every) + 1) * ms; at <= end + ms; at += ms) out.push(at);
+    const s = ctx.state, every = fast(s) ? SLOW : s.every, ms = every * 60000, end = ctx.now + AHEAD * 60000, out = [];
+    for (let at = (slot(ctx.now, every) + 1) * ms; at <= end + ms; at += ms) out.push(at);
+    if (quick(ctx) && !asking(ctx)) for (let i = 1; i <= burst(ctx); i++) out.push(s.quickAt + i * secs(s) * 1000);
     for (let k = parts(ctx) - 1; k >= 0; k--) out.push((s.at || ctx.now) + (s.food - k) * BITE + 1000);   // mỗi lần đói thêm
     if (fresh(ctx)) out.push(s.sayAt + SAYING + 1000);
     if (asking(ctx)) out.push(s.quiz.at + ASKING + 1000);
@@ -1110,31 +1129,37 @@ widget = {
     const sound = (size, o) => second("/" + ipa + "/", size, { minScale: 0.6, ...LEFT, ...o });
     const means = (size, o) => t(vi, size, "semibold", { minScale: 0.7, ...LEFT, ...o });
     const pet = cell => Button({ action: "swap" }, drawPet(ctx, cell));   // chạm vào thú cưng để đổi con khác
-    const feed = parts(ctx) >= FULL_FOOD ? "Ôn thêm" : "Cho ăn", pace = o => quiet("Mỗi " + s.every + " phút", "pace", undefined, { icon: "clock", ...o });
-    const choice = i => Button({ action: "answer", args: { pick: i } }, VStack({ ...WIDE, height: 40, padding: { horizontal: 8 }, cornerRadius: 14, background: P("#FFB06E", "#512A01") }, t(WORDS[i][2], 13, "semibold", { lineLimit: 2, textAlign: "center" })));
+    const idle = fast(s) && !quick(ctx);
+    const stop = Button({ action: "stop" }, Icon("x", { label: "Dừng", font: 17, weight: "bold", color: INK, width: 32, height: 32, border: { color: { color: INK, opacity: 0.2 }, width: 1 }, clip: "circle" }));
+    const feed = parts(ctx) >= FULL_FOOD ? "Ôn thêm" : "Cho ăn";
+    const pace = (name, o) => Button({ action: "pace" }, HStack({ spacing: 6, clip: "capsule", border: { color: { color: INK, opacity: 0.2 }, width: 1 }, ...o }, Icon(idle ? "play" : "clock", { font: 17, weight: "semibold", color: INK, label: idle ? "Chạy lại" : "Đổi nhịp" }), t(name, 15, "semibold", { padding: { trailing: 4 } })));
+    const choice = i => {   // trả lời sai: ô sai mờ đi, ô đúng đậm lên và là nút đi tiếp
+      const missed = quiz.miss !== undefined, key = missed && i === quiz.word;
+      return Button({ action: "answer", args: { pick: i }, hidden: missed && !key }, VStack({ ...WIDE, height: f === "small" || f === "medium" ? 36 : 40, padding: { horizontal: 8 }, cornerRadius: 14, background: key ? INK : P("#FFB06E", "#512A01") }, t(WORDS[i][2], 13, "semibold", { lineLimit: 2, textAlign: "center", ...(key ? { color: P("#FFC79B", "#3C1E01") } : {}) })));
+    };
     const grid = picks => VStack({ spacing: 8, margin: LOW, ...WIDE }, HStack({ spacing: 8 }, choice(picks[0]), choice(picks[1])), HStack({ spacing: 8 }, choice(picks[2]), choice(picks[3])));
 
     if (f === "small") {
       if (quiz) {   // chỉ đủ chỗ cho 2 đáp án
-        const wrong = quiz.picks.find(i => i !== quiz.word);
-        return VStack(col, word(17), gap(8), VStack({ spacing: 8, margin: LOW, ...WIDE }, quiz.picks.filter(i => i === quiz.word || i === wrong).map(choice)));
+        const wrong = quiz.miss ?? quiz.picks.find(i => i !== quiz.word);
+        return VStack(col, HStack({ align: "top", spacing: 4, ...WIDE }, word(en.length > 9 ? 15 : 17, { lineLimit: en.includes(" ") ? 2 : 1, height: 36 }), VStack({ margin: { top: -4, trailing: -4 } }, stop)), gap(4), VStack({ spacing: 8, margin: LOW, ...WIDE }, quiz.picks.filter(i => i === quiz.word || i === wrong).map(choice)));
       }
       return VStack(col, HStack({ align: "top", spacing: 8, ...WIDE }, pet(2.4), VStack({ align: "leading", spacing: 8, ...LEFT }, meal(ctx, 10),
         Button({ action: "feed" }, Icon("bowl-food", { font: 17, style: "fill", color: root.containerBackground.linear[0], label: feed, ...WIDE, height: 36, background: INK, clip: "capsule" })))),
         gap(4), word(17), means(15, { padding: { top: 6 } }));
     }
     if (f === "medium") {
-      if (quiz) return VStack(col, HStack({ spacing: 8, ...WIDE }, word(28), meal(ctx, 11)), gap(4), grid(quiz.picks));
+      if (quiz) return VStack(col, HStack({ align: "top", spacing: 8, ...WIDE }, word(28, { height: 34 }), VStack({ height: 34 }, meal(ctx, 11)), VStack({ margin: { top: -4, trailing: -4 } }, stop)), gap(4), grid(quiz.picks));
       return HStack({ ...root, spacing: 16 }, VStack({ spacing: 6, width: 84 }, pet(3.6), t(moodOf(ctx), 15, "semibold", { minScale: 0.8 }), meal(ctx, 11)),
         VStack({ align: "leading", spacing: 0, ...FULL }, word(20), sound(15, { padding: { top: 6 } }), means(15, { padding: { top: 6 } }), gap(4),
-          HStack({ spacing: 8, margin: { trailing: -4, bottom: -4 }, ...WIDE }, main(feed, "feed", undefined, { ...WIDE, height: 32, padding: { horizontal: 8 } }), quiet(s.every + " phút", "pace", undefined, { width: 84 }))));
+          HStack({ spacing: 8, margin: { trailing: -4, bottom: -4 }, ...WIDE }, main(feed, "feed", undefined, { ...WIDE, height: 32, padding: { horizontal: 4 } }), pace(paceName(s), { width: 106, height: 32 }))));
     }
     const xl = f === "extraLarge", cell = xl ? 6.6 : 4.4;
     const head = HStack({ spacing: 16, ...WIDE }, pet(cell), VStack({ align: "leading", spacing: 8, ...LEFT }, t(moodOf(ctx), 28, "bold", { minScale: 0.7 }), meal(ctx, 16), second("Đã thuộc " + known(s) + "/" + WORDS.length)));
     const lesson = [word(xl ? 34 : 28), sound(xl ? 17 : 15, { padding: { top: 6 } })];
     const list = n => VStack({ align: "leading", spacing: 12, ...LEFT }, t("Đang học", 17, "semibold", LEFT), s.batch.filter(i => i !== shown(ctx) || quiz).slice(0, n).map(i => HStack({ spacing: 8, ...WIDE }, t(WORDS[i][0], 15, "semibold", { width: 140, frameAlign: "leading" }), second(quiz ? "" : WORDS[i][2], 15, { lineLimit: 1, minScale: 0.7, ...LEFT }), second((s.hits[i] || 0) + "/" + HITS))));
-    return VStack(col, head, gap(12), lesson, quiz ? null : means(20, { padding: { top: 6 } }), xl ? [gap(16), list(5)] : null, gap(12),
-      quiz ? grid(quiz.picks) : HStack({ spacing: 8, margin: LOW, ...WIDE }, main(feed, "feed", undefined, WIDE), pace({ height: 40, width: 148 })));
+    return VStack(col, head, gap(12), quiz ? HStack({ align: "top", spacing: 8, ...WIDE }, VStack({ align: "leading", spacing: 0, ...LEFT }, lesson), stop) : lesson, quiz ? null : means(20, { padding: { top: 6 } }), xl ? [gap(16), list(quiz ? 4 : 5)] : null, gap(12),
+      quiz ? grid(quiz.picks) : HStack({ spacing: 8, margin: LOW, ...WIDE }, main(feed, "feed", undefined, WIDE), pace("Mỗi " + paceName(s), { height: 40, width: 148 })));
   },
   lockScreen: {
     circular: ctx => Gauge({ value: food(ctx), max: FULL_FOOD, valueLabel: String(parts(ctx)), label: "Độ no", style: "circularCapacity" }),
