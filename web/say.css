@@ -6,5 +6,7 @@ h1, p { margin: 0; overflow-wrap: anywhere; }
 h1 { font-size: 48px; line-height: 1.1; color: var(--word); }
 p { font-size: 20px; }
 .strong { font-size: 24px; font-weight: 600; }
-#play { margin-top: 20px; width: min(100%, 320px); height: 64px; border-radius: 32px; text-align: center; font-size: 22px; font-weight: 600; background: var(--ink); color: var(--ground); }
+button { width: min(100%, 320px); height: 64px; border-radius: 32px; text-align: center; font-size: 22px; font-weight: 600; background: var(--ink); color: var(--ground); }
+#play { margin-top: 20px; }
+#auto { background: none; color: var(--ink); border: 2px solid var(--ink); }
 #note { font-size: 16px; }

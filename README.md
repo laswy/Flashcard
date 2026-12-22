@@ -5,7 +5,7 @@
    1. `web/nodes.js` vẽ các khối của widget bằng HTML.
    2. `web/app.js` giữ tiến độ trong trình duyệt và xử lý khi chạm.
    3. `web/icons.js` là biểu tượng Phosphor.
-   4. `web/speak.js` đọc từ bằng giọng Anh Mỹ có sẵn trong máy. `say.html` là trang nghe phát âm mà widget iPhone mở, vì widget iOS không phát được tiếng.
+   4. `web/speak.js` đọc từ bằng giọng Anh Mỹ có sẵn trong máy. `say.html` là trang nghe phát âm mà widget iPhone mở, vì widget iOS không phát được tiếng. Chế độ tự đọc: trên bản web, đọc mỗi khi từ đổi; ở `say.html`, đọc lần lượt các từ đang học.
 
 Chạy thử: `python3 -m http.server`, rồi mở `http://localhost:8000`.
 

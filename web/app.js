@@ -2,7 +2,22 @@
 const SAVE_KEY = "vocab-pet-state";
 const FAMILY = "extraLarge", WIDTH = 342, HEIGHT = 554, EDGE = 16;
 const stage = document.getElementById("widget");
-let drawn = "";
+let drawn = "", readWord = -1;
+globalThis.NO_BURST_LIMIT = true;   // chỉ iOS mới giới hạn số hình của một đợt nhanh
+globalThis.AUTO_LABEL = () => (autoOn() ? "Tự đọc: bật" : "Tự đọc: tắt");
+function toggleAuto() {
+  setAuto(!autoOn());
+  readWord = -1;
+  if (!autoOn()) hush();
+  paint();
+}
+function readAloud() {   // tự đọc mỗi khi từ trên màn hình đổi. Trình duyệt chặn tiếng trước lần chạm đầu tiên thì chờ lần chạm đó
+  if (!autoOn() || document.hidden) return;
+  const ctx = context(), word = asking(ctx) ? state.quiz.word : shown(ctx);
+  if (word === readWord) return;
+  readWord = word;
+  speak(WORDS[word][0], { failed: why => { if (why === "not-allowed") addEventListener("click", () => { readWord = -1; readAloud(); }, { once: true }); } });
+}
 
 function readState() {
   const start = structuredClone(widget.initialState);
@@ -25,6 +40,7 @@ async function run(step, args) {
 const tap = (name, args) => run(widget.actions[name], args);
 
 function paint() {
+  readAloud();
   const tree = widget.render(context()), look = JSON.stringify([tree, darkMode.matches]);
   if (look === drawn) return;
   drawn = look;
@@ -41,7 +57,7 @@ function place() {   // cùng một bố cục với widget, phóng cho vừa m�
 }
 
 addEventListener("resize", place);
-addEventListener("storage", e => { if (e.key === SAVE_KEY) { state = readState(); paint(); } });
+addEventListener("storage", e => { if (e.key === SAVE_KEY || e.key === AUTO_KEY) { state = readState(); paint(); } });
 darkMode.addEventListener("change", paint);
 setInterval(paint, 1000);
 const pull = ctx => sync(ctx, true);   // gửi việc còn chờ, hoặc nhận bản mới
