@@ -1001,9 +1001,23 @@ Cross-docking|krɔːs ˈdɑːkɪŋ|Chuyển tải trực tiếp|L
 Expensive|ɪkˈspensɪv|Đắt|F
 Incoming Quality|ˈɪnkʌmɪŋ ˈkwɑːləti|Chất lượng hàng đầu vào|Q
 `.trim().split("\n").map(line => line.split("|"));
-const KINDS = { M: ["Cơ khí", "wrench"], Q: ["Chất lượng", "seal-check"], P: ["Sản xuất", "factory"], L: ["Kho vận", "truck"], O: ["Văn phòng", "chat-text"], F: ["Tài chính", "coins"], S: ["An toàn", "shield-check"] };
-const PACES = [5, 15, 30, 60];   // phút
-const AHEAD = 240;               // các từ xếp sẵn cho 2 lần refreshMinutes
+const PACES = [5, 15, 30, 60];          // phút
+const AHEAD = 120;                      // phút xếp sẵn cho 2 lần refreshMinutes
+const FULL_FOOD = 5, BITE = 2 * 3600000; // 5 phần ăn, mỗi phần no 2 giờ
+const LEARNING = 6, HITS = 2;           // học 6 từ một lúc, đúng 2 lần thì thuộc
+const ASKING = 10 * 60000, SAYING = 60000;
+const SPRITES = {   // 23 hàng x 20 cột. E F B: mắt, T: chỗ rơi nước mắt
+  cat: ".......KKKKKK......./.....KKYYYHYYKK...../....KYYYYYHYYYYK..../...KYYYYYYHYYYYYK.../...KYYYYYYHYYYYYK.../..KOOOOOOOOOOOOOOK../.KOOOOOOOOOOOOOOOOK./..KKKKKKKKKKKKKKKK../..KGGGGGGGGGGGGGGK../..KGGGGGGGGGGGGGGK../..KGGEEGGGGGGEEGGK../..KGGFBGGGGGGFBGGK../..KGPTGGWNNWGGGPGK../..KGGGGWWKKWWGGGGK../...KGGGWWWWWWGGGK.../....KKGGGGGGGGKK..../...KSGGGWWWWGGGSK.KK/..KSGGGWWWWWWGGGSKGK/..KGGGGWWWWWWGGGGKGK/..KGGGGWWWWWWGGGGGK./...KGGGGWWWWGGGGKK../....KKWWKKKKWWKK..../......KK....KK......",
+  owl: "..................../...KK..........KK.../...KGK........KGK.../...KGGKKKKKKKKGGK.../...KGGGGGGGGGGGGK.../..KGGGGGGGGGGGGGGK../..KGWWWWGGGGWWWWGK../..KWWWWWWGGWWWWWWK../..KWWEEWWGGWWEEWWK../..KWWFBWWNNWWFBWWK../..KWWTWWWNNWWWWWWK../..KGWWWWGNNGWWWWGK../..KGGGGGGGGGGGGGGK../.KSGGGYYYYYYYYGGGSK./.KSGGYYSYYYYSYYGGSK./KSSGGYYYYSSYYYYGGSSK/KSSGGYYSYYYYSYYGGSSK/KSSGGYYYYSSYYYYGGSSK/.KSGGYYSYYYYSYYGGSK./.KSGGGYYYYYYYYGGGSK./..KKGGGGGGGGGGGGKK../....KKKKKKKKKKKK..../.....NNN....NNN.....",
+  dog: "..................../.....KKKKKKKKKK...../...KKGGGGGGGGGGKK.../..KSKGGGGGGGGGGKSK../.KSSKGGGGGGGGGGKSSK./.KSSSGGGGWWGGGGSSSK./.KSSSGGGGWWGGGGSSSK./.KSSSGGGGWWGGGGSSSK./.KSSSGGGGWWGGGGSSSK./.KSSSGGGGWWGGGGSSSK./.KSSKGEEGWWGEEGKSSK./.KSSKGFBGWWGFBGKSSK./.KSSKGTWWNNWWGGKSSK./..KKKGWWWKKWWWGKKK../....KGGWWWWWWGGK..../.....KKGGGGGGKK...../...KSGGGWWWWGGGSK.KK/..KSGGGWWWWWWGGGSKGK/..KGGGGWWWWWWGGGGKGK/..KGGGGWWWWWWGGGGGK./...KGGGGWWWWGGGGKK../....KKWWKKKKWWKK..../......KK....KK......",
+  rabbit: "....KKK......KKK..../...KGPGK....KGPGK.../...KGPGK....KGPGK.../...KGPGK....KGPGK.../...KGPGK....KGPGK.../...KGPGGKKKKGGPGK.../...KGGGGGGGGGGGGK.../..KGGGGGGGGGGGGGGK../..KGGGGGGGGGGGGGGK../..KGGGGGGGGGGGGGGK../..KGGEEGGGGGGEEGGK../..KGGFBGGGGGGFBGGK../..KGPTGGGNNGGGGPGK../..KGGGGGSKKSGGGGGK../...KGGGGGGGGGGGGK.../....KKGGGGGGGGKK..../...KSGGGYYYYGGGSK.../..KSGGGYYYYYYGGGSK../..KGGGGYYYYYYGGGGKK./..KGGGGYYYYYYGGGGKGK/...KGGGGYYYYGGGGKKK./....KKGGKKKKGGKK..../......KK....KK......",
+};
+const PETS = [
+  { name: "Mèo", art: "cat", lid: "G", colors: { G: "#8FA3BF", S: "#7388A6", W: "#F7F4EC", P: "#F2A0A8", N: "#E8798A", Y: "#FFC93C", H: "#FFE79A", O: "#F29F05" } },
+  { name: "Cú", art: "owl", lid: "W", colors: { G: "#E8772E", S: "#B9531A", W: "#FFF6E6", Y: "#FFD9A0", N: "#F2B705" } },
+  { name: "Cún", art: "dog", lid: "G", colors: { G: "#D9A066", S: "#8A5A34", W: "#FFF3E0", N: "#3A2A2A" } },
+  { name: "Thỏ", art: "rabbit", lid: "G", colors: { G: "#F4EFF2", S: "#D9CDD6", Y: "#FFFFFF", P: "#F5A9B8", N: "#E8798A" } },
+];
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
 const system = ({ ground = { light: "#FFFFFF", dark: "#1F1F1F" }, well = { light: "#F4F4F4", dark: "#2C2C2C" }, ink = { light: "#1A1A1A", dark: "#EFEFEF" }, gray = { light: "#1A1A1AB3", dark: "#EFEFEFB3" }, accent = ink, muted = { light: "#1A1A1A9E", dark: "#EFEFEF8C" } } = {}) => {
   const t = (s, font, weight, o = {}) => Text(String(s), { font, weight, color: ink, lineLimit: 1, ...o }), pill = (label, color, { icon, font = 15, ...o }) => HStack({ spacing: 6, clip: "capsule", ...o }, icon ? Icon(icon, { font: 17, weight: "semibold", color }) : null, t(label, font, "semibold", { color, padding: { trailing: icon ? 4 : 0 } }));
@@ -1018,64 +1032,113 @@ const system = ({ ground = { light: "#FFFFFF", dark: "#1F1F1F" }, well = { light
     box: (o, ...kids) => VStack({ align: "leading", spacing: 6, padding: 12, background: well, cornerRadius: 16, ...o }, kids),
     root: { containerBackground: { linear: [ground, ground] }, tint: accent, color: ink, design: "rounded", lineGap: 3, padding: 4, ...FULL } }; };
 const P = (light, dark) => ({ light, dark }), LEFT = { maxWidth: "infinity", frameAlign: "leading" }, WIDE = { maxWidth: "infinity" };
-const { t, second, main, quiet, accent, root } = system({ ground: P("#FFC79B", "#3C1E01"), well: P("#FFB06E", "#512A01"), ink: P("#321800", "#FEEFE3"), gray: P("#321800BF", "#FEEFE3B8"), accent: P("#6B3900", "#FFB578"), muted: P("#321800B8", "#FEEFE39E") });
+const INK = P("#321800", "#FEEFE3");
+const { t, second, main, quiet, box, accent, root } = system({ ground: P("#FFC79B", "#3C1E01"), well: P("#FFB06E", "#512A01"), ink: INK, gray: P("#321800BF", "#FEEFE3B8"), accent: P("#6B3900", "#FFB578") });
 
+// ---- Thú cưng ----
+const petOf = ctx => PETS[ctx.state.pet % PETS.length];
+const food = ctx => Math.max(0, Math.min(FULL_FOOD, ctx.state.food - (ctx.now - (ctx.state.at || ctx.now)) / BITE));
+const parts = ctx => Math.ceil(food(ctx) - 0.001);
+const MOODS = ["Đói quá!", "Đang đói", "Hơi đói", "Vui vẻ", "Vui vẻ", "No bụng"];
+const fresh = ctx => !!ctx.state.say && ctx.now - ctx.state.sayAt < SAYING;
+const moodOf = ctx => (fresh(ctx) ? ctx.state.say : MOODS[parts(ctx)]);
+function drawPet(ctx, cell) {
+  const pet = petOf(ctx), n = parts(ctx), joy = fresh(ctx) && ctx.state.right, G = pet.colors[pet.lid], dark = "#1E1A26";
+  const eyes = joy ? { E: dark, F: G, B: G } : n <= 1 ? { E: G, F: dark, B: dark } : { E: dark, F: dark, B: "#FFFFFF" };
+  const colors = { ...pet.colors, K: "#2B2430", ...eyes, T: n === 0 && !joy ? "#3FA7F5" : G };
+  return Dots({ data: SPRITES[pet.art].replaceAll("/", "").split("").map(c => colors[c] ?? null), columns: 20, gap: 0, shape: "square", width: 20 * cell, height: 23 * cell, label: pet.name + ", " + moodOf(ctx) });
+}
+const meal = (ctx, size) => HStack({ spacing: 3 }, Array.from({ length: FULL_FOOD }, (_, i) => Circle({ width: size, height: size, fill: i < parts(ctx) ? accent : { color: INK, opacity: 0.18 }, label: i ? undefined : "No " + parts(ctx) + " trên " + FULL_FOOD })));
+
+// ---- Từ đang học ----
 const slot = (now, every) => Math.floor(now / (every * 60000));
-const indexOf = ctx => ((slot(ctx.now, ctx.state.every) + ctx.state.skip) % WORDS.length + WORDS.length) % WORDS.length;
-const wordOf = (ctx, ahead = 0) => WORDS[(indexOf(ctx) + ahead) % WORDS.length];
+const known = s => s.seen - s.batch.length;
+const shown = ctx => { const s = ctx.state; return fresh(ctx) ? s.show : s.batch.length ? s.batch[slot(ctx.now, s.every) % s.batch.length] : slot(ctx.now, s.every) % WORDS.length; };
+const asking = ctx => !!ctx.state.quiz && ctx.now - ctx.state.quiz.at < ASKING;
+const any = list => list[Math.floor(Math.random() * list.length)];
+function fillBatch(s) { while (s.batch.length < LEARNING && s.seen < WORDS.length) s.batch.push(s.seen++); }
+function ask(ctx) {
+  const s = ctx.state, now = shown(ctx), old = [];
+  for (let i = 0; i < s.seen; i++) if (!s.batch.includes(i) && i !== now) old.push(i);
+  const review = old.length > 0 && (!s.batch.length || Math.random() < 0.25);   // thỉnh thoảng ôn từ đã thuộc
+  const fromBatch = s.batch.filter(i => i !== now), word = any(review ? old : fromBatch.length ? fromBatch : s.batch);
+  const picks = [word], same = WORDS.map((w, i) => i).filter(i => WORDS[i][3] === WORDS[word][3]);
+  while (picks.length < 4) { const i = any(same); if (!picks.some(p => WORDS[p][2] === WORDS[i][2])) picks.push(i); }
+  const at = Math.floor(Math.random() * 4); [picks[0], picks[at]] = [picks[at], picks[0]];
+  s.quiz = { word, picks, at: ctx.now }; s.say = "";
+}
 
 widget = {
   layout: 2,
-  initialState: { every: 15, skip: 0 }, refreshMinutes: AHEAD / 2,
+  initialState: { every: 15, pet: 0, food: 2, at: 0, batch: [0, 1, 2, 3, 4, 5], seen: 6, hits: {}, quiz: null, show: 0, say: "", sayAt: 0, right: false },
+  refreshMinutes: AHEAD / 2,
   leftOut: { small: ["pace"] },
+  async load(ctx) { if (!ctx.state.at) ctx.state.at = ctx.now; },
   actions: {
-    next(ctx) { ctx.state.skip = (ctx.state.skip + 1) % WORDS.length; },
-    pace(ctx) {   // giữ nguyên từ đang hiện khi đổi chu kỳ
-      const shown = indexOf(ctx);
-      ctx.state.every = PACES[(PACES.indexOf(ctx.state.every) + 1) % PACES.length];
-      ctx.state.skip = (shown - slot(ctx.now, ctx.state.every) % WORDS.length + WORDS.length) % WORDS.length;
+    feed(ctx) { ask(ctx); },
+    answer(ctx, args) {
+      const s = ctx.state, quiz = s.quiz;
+      if (!quiz) return;
+      const word = quiz.word, right = args.pick === word, full = parts(ctx) >= FULL_FOOD;
+      s.quiz = null; s.show = word; s.sayAt = ctx.now; s.right = right;
+      if (!right) {   // từ sai phải học lại từ đầu
+        s.hits[word] = 0; s.say = "Chưa đúng";
+        if (!s.batch.includes(word)) s.batch.push(word);
+        return;
+      }
+      s.say = full ? "No căng!" : "Ngon quá!";
+      s.food = Math.min(FULL_FOOD, food(ctx) + 1); s.at = ctx.now;
+      if (!s.batch.includes(word)) return;
+      s.hits[word] = (s.hits[word] || 0) + 1;
+      if (s.hits[word] >= HITS) { s.batch = s.batch.filter(i => i !== word); delete s.hits[word]; fillBatch(s); s.say = "Thuộc rồi!"; }
     },
+    pace(ctx) { ctx.state.every = PACES[(PACES.indexOf(ctx.state.every) + 1) % PACES.length]; },
+    swap(ctx) { ctx.state.pet = (ctx.state.pet + 1) % PETS.length; },
   },
   timeline(ctx) {
-    const ms = ctx.state.every * 60000, first = (slot(ctx.now, ctx.state.every) + 1) * ms;
-    return Array.from({ length: Math.ceil(AHEAD / ctx.state.every) + 1 }, (_, i) => ({ at: first + i * ms, state: {} }));
+    const s = ctx.state, ms = s.every * 60000, end = ctx.now + AHEAD * 60000, out = [];
+    for (let at = (slot(ctx.now, s.every) + 1) * ms; at <= end + ms; at += ms) out.push(at);
+    for (let k = parts(ctx) - 1; k >= 0; k--) out.push((s.at || ctx.now) + (s.food - k) * BITE + 1000);   // mỗi lần đói thêm
+    if (fresh(ctx)) out.push(s.sayAt + SAYING + 1000);
+    if (asking(ctx)) out.push(s.quiz.at + ASKING + 1000);
+    return [...new Set(out)].filter(at => at > ctx.now).sort((a, b) => a - b).map(at => ({ at, state: {} }));
   },
   render(ctx) {
-    const f = ctx.family, [en, ipa, vi, kind] = wordOf(ctx), [kindName, icon] = KINDS[kind];
-    const col = { ...root, align: "leading", spacing: 0 }, gap = min => Spacer({ minLength: min });
+    const f = ctx.family, s = ctx.state, quiz = asking(ctx) ? s.quiz : null, [en, ipa, vi] = WORDS[quiz ? quiz.word : shown(ctx)];
+    const col = { ...root, align: "leading", spacing: 0 }, gap = min => Spacer({ minLength: min }), LOW = { horizontal: -4, bottom: -4 };
     const word = (size, o) => t(en, size, "bold", { color: accent, accentable: true, minScale: 0.6, ...LEFT, ...o });
-    const sound = size => second("/" + ipa + "/", size, { minScale: 0.7, ...LEFT });
-    const next = o => quiet("Từ khác", "next", undefined, o), pace = o => quiet("Mỗi " + ctx.state.every + " phút", "pace", undefined, { icon: "clock", width: 148, ...o });
+    const sound = (size, o) => second("/" + ipa + "/", size, { minScale: 0.6, ...LEFT, ...o });
+    const means = (size, o) => t(vi, size, "semibold", { minScale: 0.7, ...LEFT, ...o });
+    const pet = cell => Button({ action: "swap" }, drawPet(ctx, cell));   // chạm vào thú cưng để đổi con khác
+    const feed = parts(ctx) >= FULL_FOOD ? "Ôn thêm" : "Cho ăn", pace = o => quiet("Mỗi " + s.every + " phút", "pace", undefined, { icon: "clock", ...o });
+    const choice = i => Button({ action: "answer", args: { pick: i } }, VStack({ ...WIDE, height: 40, padding: { horizontal: 8 }, cornerRadius: 14, background: P("#FFB06E", "#512A01") }, t(WORDS[i][2], 13, "semibold", { lineLimit: 2, textAlign: "center" })));
+    const grid = picks => VStack({ spacing: 8, margin: LOW, ...WIDE }, HStack({ spacing: 8 }, choice(picks[0]), choice(picks[1])), HStack({ spacing: 8 }, choice(picks[2]), choice(picks[3])));
 
-    if (f === "small") return VStack(col, word(20), second("/" + ipa + "/", 15, { minScale: 0.6, ...LEFT, padding: { top: 4 } }), t(vi, 15, "semibold", { lineLimit: 2, minScale: 0.8, ...LEFT, padding: { top: 6 } }), gap(8),
-      VStack({ margin: { horizontal: -4, bottom: -4 }, ...WIDE }, next(WIDE)));
-
-    const picture = Icon(icon, { font: 48, style: "duotone", color: accent, fill: P("#FF8A2B", "#9A5210"), label: kindName });
-
-    if (f === "medium") return VStack(col,
-      HStack({ align: "top", spacing: 12, ...WIDE },
-        VStack({ align: "leading", spacing: 0, ...LEFT }, word(28), sound(15), t(vi, 17, "semibold", { minScale: 0.8, ...LEFT, padding: { top: 4 } })),
-        picture),
-      gap(8), HStack({ spacing: 8, margin: { horizontal: -4, bottom: -4 }, ...LEFT }, next(), pace()));
-
-    const lesson = HStack({ align: "top", spacing: 12, ...WIDE },
-      VStack({ align: "leading", spacing: 0, ...LEFT }, second(kindName), word(34, { padding: { top: 6 } }), sound(15), t(vi, 20, "semibold", { minScale: 0.8, ...LEFT, padding: { top: 6 } })), picture);
-    const controls = HStack({ spacing: 8, margin: { horizontal: -4, bottom: -4 }, ...WIDE }, main("Từ khác", "next", undefined, WIDE), pace({ height: 40 }));
-    const coming = n => VStack({ align: "leading", spacing: 14, ...LEFT }, t("Tiếp theo", 17, "semibold", LEFT), Array.from({ length: n }, (_, i) => wordOf(ctx, i + 1)).map(w => VStack({ align: "leading", spacing: 8, ...LEFT }, HStack({ spacing: 8, ...WIDE }, t(w[0], 15, "semibold"), Spacer(), second("/" + w[1] + "/", 13, { minScale: 0.8 })), second(w[2], 15, LEFT))));
-
-    if (f === "extraWide") return HStack({ ...root, align: "top", spacing: 32 },
-      VStack({ align: "leading", spacing: 0, ...FULL }, lesson, gap(12), controls),
-      VStack({ align: "leading", spacing: 0, ...FULL }, coming(5), gap(0)));
-    return VStack(col, lesson, gap(16), coming(f === "extraLarge" ? 5 : 2), gap(12), controls);
+    if (f === "small") {
+      if (quiz) {   // chỉ đủ chỗ cho 2 đáp án
+        const wrong = quiz.picks.find(i => i !== quiz.word);
+        return VStack(col, word(17), gap(8), VStack({ spacing: 8, margin: LOW, ...WIDE }, quiz.picks.filter(i => i === quiz.word || i === wrong).map(choice)));
+      }
+      return VStack(col, HStack({ align: "top", spacing: 8, ...WIDE }, pet(2.4), VStack({ align: "leading", spacing: 8, ...LEFT }, meal(ctx, 10),
+        Button({ action: "feed" }, Icon("bowl-food", { font: 17, style: "fill", color: root.containerBackground.linear[0], label: feed, ...WIDE, height: 36, background: INK, clip: "capsule" })))),
+        gap(4), word(17), means(15, { padding: { top: 6 } }));
+    }
+    if (f === "medium") {
+      if (quiz) return VStack(col, HStack({ spacing: 8, ...WIDE }, word(28), meal(ctx, 11)), gap(4), grid(quiz.picks));
+      return HStack({ ...root, spacing: 16 }, VStack({ spacing: 6, width: 84 }, pet(3.6), t(moodOf(ctx), 15, "semibold", { minScale: 0.8 }), meal(ctx, 11)),
+        VStack({ align: "leading", spacing: 0, ...FULL }, word(20), sound(15, { padding: { top: 6 } }), means(15, { padding: { top: 6 } }), gap(4),
+          HStack({ spacing: 8, margin: { trailing: -4, bottom: -4 }, ...WIDE }, main(feed, "feed", undefined, { ...WIDE, height: 32, padding: { horizontal: 8 } }), quiet(s.every + " phút", "pace", undefined, { width: 84 }))));
+    }
+    const xl = f === "extraLarge", cell = xl ? 6.6 : 4.4;
+    const head = HStack({ spacing: 16, ...WIDE }, pet(cell), VStack({ align: "leading", spacing: 8, ...LEFT }, t(moodOf(ctx), 28, "bold", { minScale: 0.7 }), meal(ctx, 16), second("Đã thuộc " + known(s) + "/" + WORDS.length)));
+    const lesson = [word(xl ? 34 : 28), sound(xl ? 17 : 15, { padding: { top: 6 } })];
+    const list = n => VStack({ align: "leading", spacing: 12, ...LEFT }, t("Đang học", 17, "semibold", LEFT), s.batch.filter(i => i !== shown(ctx) || quiz).slice(0, n).map(i => HStack({ spacing: 8, ...WIDE }, t(WORDS[i][0], 15, "semibold", { width: 140, frameAlign: "leading" }), second(quiz ? "" : WORDS[i][2], 15, { lineLimit: 1, minScale: 0.7, ...LEFT }), second((s.hits[i] || 0) + "/" + HITS))));
+    return VStack(col, head, gap(12), lesson, quiz ? null : means(20, { padding: { top: 6 } }), xl ? [gap(16), list(5)] : null, gap(12),
+      quiz ? grid(quiz.picks) : HStack({ spacing: 8, margin: LOW, ...WIDE }, main(feed, "feed", undefined, WIDE), pace({ height: 40, width: 148 })));
   },
-  extraWide: ctx => widget.render({ ...ctx, family: "extraWide" }),
   lockScreen: {
-    circular: ctx => {   // từ dài không vừa vòng tròn: chỉ hiện biểu tượng nhóm
-      const [en, , , kind] = wordOf(ctx), [name, icon] = KINDS[kind], parts = en.split(" ");
-      if (parts.some(part => part.length > 9)) return Icon(icon, { font: 28, style: "fill", label: name });
-      return VStack({ spacing: 0 }, Icon(icon, { font: 17, style: "fill", label: name }), Text(en, { font: 13, weight: "semibold", lineLimit: parts.length, minScale: 0.6, align: "center", width: 54 }));
-    },
-    rectangular: ctx => { const w = wordOf(ctx); return VStack({ align: "leading", spacing: 0, ...LEFT }, Text(w[0], { font: 15, weight: "semibold", lineLimit: 1, minScale: 0.7 }), Text("/" + w[1] + "/", { font: 15, lineLimit: 1, minScale: 0.6, color: "secondary" }), Text(w[2], { font: 15, lineLimit: 1, minScale: 0.7 })); },
-    inline: ctx => { const w = wordOf(ctx); const both = w[0] + ": " + w[2]; return Text(both.length > 24 ? w[0] : both, { lineLimit: 1 }); },
+    circular: ctx => Gauge({ value: food(ctx), max: FULL_FOOD, valueLabel: String(parts(ctx)), label: "Độ no", style: "circularCapacity" }),
+    rectangular: ctx => { const w = WORDS[shown(ctx)]; return VStack({ align: "leading", spacing: 0, ...LEFT }, Text(w[0], { font: 15, weight: "semibold", lineLimit: 1, minScale: 0.7 }), Text("/" + w[1] + "/", { font: 15, lineLimit: 1, minScale: 0.6, color: "secondary" }), Text(w[2], { font: 15, lineLimit: 1, minScale: 0.7 })); },
+    inline: ctx => { const w = WORDS[shown(ctx)], both = w[0] + ": " + w[2]; return Text(both.length > 24 ? w[0] : both, { lineLimit: 1 }); },
   },
 };
