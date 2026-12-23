@@ -8,6 +8,7 @@
    4. `web/speak.js` đọc từ bằng giọng Anh Mỹ có sẵn trong máy. `say.html` là trang nghe phát âm mà widget iPhone mở, vì widget iOS không phát được tiếng. Chế độ tự đọc: trên bản web, đọc mỗi khi từ đổi; ở `say.html`, đọc lần lượt các từ đang học.
    5. `web/account.js` là phần đăng nhập, `web/link.js` nối trang với máy chủ.
 3. `manifest.webmanifest`, `sw.js` và `web/icon-*.png` để cài trang web thành app và mở được khi mất mạng. Trên iPhone: mở trang bằng Safari, bấm Chia sẻ, chọn Thêm vào Màn hình chính. App trên màn hình chính không dùng chung dữ liệu với Safari, nên cần đăng nhập lại trong app.
+4. `widget-scriptable/`: tiện ích màn hình chính cho mọi tài khoản, chạy trong app Scriptable. Người dùng tạo mã trong mục tài khoản và dán vào Scriptable. `loader.js` là đoạn được dán, mỗi lần chạy nó tải `app.js` và `widget-vocab/widget.js` từ trang web, nên sửa ở đây là mọi người có bản mới. Khóa trong mã chỉ đọc và ghi tiến độ, không đổi được tài khoản.
 
 Khi đổi tệp `.js` hoặc `.css`, tăng số `?v=` trong `index.html` và `say.html`, để trình duyệt không dùng bản cũ.
 

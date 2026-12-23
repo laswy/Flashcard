@@ -3,7 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 const TRIES = 10, LOCK = 15 * 60000;   // sai 10 lần thì khóa đăng nhập 15 phút
-const MOST_DEVICES = 20;
+const MOST_DEVICES = 20, MOST_WIDGETS = 5;
 const ROUNDS = 6;                      // mỗi vòng 100.000 lần PBKDF2, là mức cao nhất Workers cho một lần gọi
 const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // bỏ chữ dễ nhầm: I L O 0 1
 
@@ -77,7 +77,7 @@ export class Account extends DurableObject {
     if (!account) return fail(403, "wrong-code");
     if (!(await this.mayTry())) return fail(429, "locked");
     if (!same(await sha(plain(recovery)), account.recovery)) return fail(403, "wrong-code");
-    const next = newRecovery(), change = { ...(await this.lock(password)), recovery: await sha(plain(next)), devices: [] };
+    const next = newRecovery(), change = { ...(await this.lock(password)), recovery: await sha(plain(next)), devices: [], widgets: [] };
     if ((await this.load())?.recovery !== account.recovery) return fail(403, "wrong-code");
     const entered = await this.enter(change);
     await this.ctx.storage.delete("tries");
@@ -86,7 +86,14 @@ export class Account extends DurableObject {
 
   async who(key) {   // -> mã ô lưu, hoặc null nếu máy này chưa đăng nhập
     const hash = await sha(key), account = await this.load();
-    return account?.devices.includes(hash) ? { name: account.name, code: account.code, save: (await sha(account.code)).slice(0, 12) } : null;
+    const widget = !!account?.widgets?.includes(hash);
+    return widget || account?.devices.includes(hash) ? { name: account.name, code: account.code, save: (await sha(account.code)).slice(0, 12), widget } : null;
+  }
+  async widget() {   // khóa riêng cho tiện ích: chỉ đọc và ghi tiến độ, không đổi được tài khoản
+    const key = secret(32), hash = await sha(key), account = await this.load();
+    account.widgets = [...(account.widgets ?? []), hash].slice(-MOST_WIDGETS);
+    await this.store(account);
+    return account.name + "." + key;
   }
   async leave(key) {
     const hash = await sha(key), account = await this.load();
