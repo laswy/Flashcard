@@ -1,0 +1,16 @@
+{
+  "name": "Thú cưng từ vựng",
+  "short_name": "Từ vựng",
+  "lang": "vi",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFC79B",
+  "theme_color": "#FFC79B",
+  "icons": [
+    { "src": "web/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "web/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "web/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -6,10 +6,21 @@
    2. `web/app.js` giữ tiến độ trong trình duyệt và xử lý khi chạm.
    3. `web/icons.js` là biểu tượng Phosphor.
    4. `web/speak.js` đọc từ bằng giọng Anh Mỹ có sẵn trong máy. `say.html` là trang nghe phát âm mà widget iPhone mở, vì widget iOS không phát được tiếng. Chế độ tự đọc: trên bản web, đọc mỗi khi từ đổi; ở `say.html`, đọc lần lượt các từ đang học.
+   5. `web/account.js` là phần đăng nhập, `web/link.js` nối trang với máy chủ.
+3. `manifest.webmanifest`, `sw.js` và `web/icon-*.png` để cài trang web thành app và mở được khi mất mạng. Trên iPhone: mở trang bằng Safari, bấm Chia sẻ, chọn Thêm vào Màn hình chính. App trên màn hình chính không dùng chung dữ liệu với Safari, nên cần đăng nhập lại trong app.
 
 Khi đổi tệp `.js` hoặc `.css`, tăng số `?v=` trong `index.html` và `say.html`, để trình duyệt không dùng bản cũ.
 
 Chạy thử: `python3 -m http.server`, rồi mở `http://localhost:8000`.
+
+## Tài khoản
+
+1. Mỗi người tạo tên đăng nhập và mật khẩu, không cần email. Mỗi tài khoản có một ô lưu riêng trên máy chủ.
+2. Khi tạo tài khoản, người dùng nhận mã khôi phục. Mất cả mật khẩu lẫn mã này thì không lấy lại được tài khoản.
+3. Máy chủ chỉ giữ bản băm của mật khẩu (PBKDF2), mã khôi phục và khóa đăng nhập. Sai 10 lần thì tài khoản khóa đăng nhập 15 phút.
+4. Tạo tài khoản trên máy đang mở bằng liên kết đồng bộ thì tài khoản nhận luôn ô lưu đó, nên widget vẫn đồng bộ.
+
+Chạy thử: `npm run dev` trong `sync-server/`, rồi mở trang ở `http://localhost:8000`. Trang tự dùng máy chủ ở `http://localhost:8787`.
 
 ## Đồng bộ
 

@@ -1,5 +1,4 @@
 // Chạy widget-vocab/widget.js trên trình duyệt: giữ trạng thái, gọi hành động khi chạm, vẽ lại theo giờ.
-const SAVE_KEY = "vocab-pet-state";
 const FAMILY = "extraLarge", WIDTH = 342, HEIGHT = 554, EDGE = 16;
 const stage = document.getElementById("widget");
 let drawn = "", readWord = -1;
@@ -24,7 +23,7 @@ function readState() {
   try { return { ...start, ...JSON.parse(localStorage.getItem(SAVE_KEY)) }; } catch { return start; }
 }
 function saveState(state) {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}   // trình duyệt chặn lưu: vẫn học được, tải lại thì mất
+  if (!moving) store.set(SAVE_KEY, JSON.stringify(state));
 }
 let state = readState();
 const context = () => ({ state, family: FAMILY, width: WIDTH, height: HEIGHT, now: Date.now(), locale: navigator.language, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, process: "app", isPreview: false });
@@ -52,8 +51,8 @@ function paint() {
   if (focus >= 0) stage.querySelectorAll("button")[focus]?.focus();
 }
 function place() {   // cùng một bố cục với widget, phóng cho vừa màn hình
-  const scale = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT);
-  Object.assign(stage.style, { width: WIDTH + "px", height: HEIGHT + "px", left: (innerWidth - WIDTH * scale) / 2 + "px", top: (innerHeight - HEIGHT * scale) / 2 + "px", transform: `scale(${scale})` });
+  const top = document.querySelector("header").offsetHeight, room = innerHeight - top, scale = Math.min(innerWidth / WIDTH, room / HEIGHT);
+  Object.assign(stage.style, { width: WIDTH + "px", height: HEIGHT + "px", left: (innerWidth - WIDTH * scale) / 2 + "px", top: top + (room - HEIGHT * scale) / 2 + "px", transform: `scale(${scale})` });
 }
 
 addEventListener("resize", place);
@@ -65,9 +64,15 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) run(
 addEventListener("online", () => run(pull));
 setInterval(() => { if (SYNC && !document.hidden) run(pull); }, 15000);
 
+async function flush() {   // gửi hết trước khi đăng xuất. false: còn việc chưa gửi được
+  await run(pull);
+  return !state.ops.length;
+}
+
 async function start(ctx) {
   await widget.load(ctx);
   const s = ctx.state;
+  if (s.ops.length) await sync(ctx, true);   // việc còn chờ từ lần trước
   if (!SYNC || s.v || !START_KNOWN) return;
   s.seen = Math.min(WORDS.length, START_KNOWN); s.batch = []; s.hits = {};
   fillBatch(s);
@@ -76,3 +81,5 @@ async function start(ctx) {
 }
 place();
 run(start);
+openAccount();
+navigator.serviceWorker?.register("sw.js").catch(e => console.log("offline", e));
