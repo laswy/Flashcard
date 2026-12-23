@@ -2,6 +2,8 @@
   "name": "vocab-pet-sync",
   "main": "src/index.js",
   "compatibility_date": "2026-09-01",
-  "durable_objects": { "bindings": [{ "name": "SAVES", "class_name": "Save" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Save"] }]
+  "durable_objects": { "bindings": [{ "name": "SAVES", "class_name": "Save" }, { "name": "ACCOUNTS", "class_name": "Account" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Save"] }, { "tag": "v2", "new_sqlite_classes": ["Account"] }],
+  // mỗi địa chỉ mạng: 20 lần đăng nhập, đăng ký hoặc đặt lại mật khẩu trong 1 phút
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } }]
 }

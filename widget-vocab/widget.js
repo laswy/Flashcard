@@ -1102,7 +1102,7 @@ function ask(ctx) {
 }
 
 // ---- Đồng bộ với bản web ----
-// Địa chỉ ô lưu trên máy chủ (sync-server), để trống thì chỉ lưu tại chỗ. Bản web tự đặt SYNC_URL. Không ghi địa chỉ thật vào kho mã công khai.
+// Địa chỉ ô lưu trên máy chủ (sync-server), để trống thì chỉ lưu tại chỗ. Bản web tự đặt SYNC_URL, và SYNC_HEADERS khi có tài khoản. Không ghi địa chỉ thật vào kho mã công khai.
 const SYNC = globalThis.SYNC_URL || "";
 const SHARED = ["pet", "food", "kg", "at", "batch", "seen", "hits", "last"];   // phần chung, còn câu hỏi và nhịp đổi từ là của riêng từng nơi
 const MOST_OPS = 400, WAIT = 4000;
@@ -1139,7 +1139,7 @@ async function sync(ctx, send) {   // mất mạng thì thôi: việc chưa gử
   const s = ctx.state, end = Date.now() + WAIT;
   if (!SYNC) return;
   const call = async options => {
-    const r = await Promise.race([fetch(SYNC, options), sleep(Math.max(0, end - Date.now())).then(() => null)]);
+    const r = await Promise.race([fetch(SYNC, { ...options, headers: { ...options?.headers, ...globalThis.SYNC_HEADERS } }), sleep(Math.max(0, end - Date.now())).then(() => null)]);
     return r && (r.ok || r.status === 409) ? { ok: r.ok, ...(await r.json()) } : null;
   };
   try {
