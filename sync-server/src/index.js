@@ -4,7 +4,7 @@
 //                                        -> 409 { v, state }      nơi khác vừa lưu trước: ghép lại rồi gửi lần nữa
 //   GET, PUT /me                         như trên, cho ô lưu của tài khoản đang đăng nhập
 //   POST /account/new, in, reset         -> { name, token, save }, các lần sau gửi kèm Authorization: Bearer <token>
-//   GET /account, POST /account/out, link, recovery, delete      cần đăng nhập
+//   GET /account, POST /account/out, widget, link, recovery, delete      cần đăng nhập
 // Luật chơi nằm hết trong widget.js, máy chủ chỉ so số phiên bản.
 import { DurableObject } from "cloudflare:workers";
 export { Account } from "./account.js";
@@ -75,8 +75,10 @@ async function inside(request, env, path) {
   const account = name && env.ACCOUNTS.getByName(name), me = account && (await account.who(key));
   if (!me) return reply(401, { error: "signed out" });
   if (path === "/me") return progress(request, env.SAVES.getByName(me.code));
+  if (me.widget) return reply(403, { error: "widget key" });
   if (path === "/account") return request.method === "GET" ? reply(200, { name: me.name, save: me.save }) : reply(405, { error: "GET" });
   if (request.method !== "POST") return reply(405, { error: "POST" });
+  if (path === "/account/widget") return reply(200, { token: await account.widget() });
   if (path === "/account/out") { await account.leave(key); return reply(200, {}); }
 
   const { body, error } = await bodyOf(request);
@@ -101,7 +103,7 @@ export default {
     if (code && CODE.test(code)) return progress(request, env.SAVES.getByName(code));
     const step = path.match(/^\/account\/(new|in|reset)$/)?.[1];
     if (step) return request.method === "POST" ? open(request, env, step) : reply(405, { error: "POST" });
-    if (path === "/me" || /^\/account(\/(out|link|recovery|delete))?$/.test(path)) return inside(request, env, path);
+    if (path === "/me" || /^\/account(\/(out|widget|link|recovery|delete))?$/.test(path)) return inside(request, env, path);
     return reply(404, { error: "not found" });
   },
 };
