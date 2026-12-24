@@ -17,7 +17,7 @@ function nodeMaker(type) {
     return { [NODE]: true, type, props, kids: kids.map(k => (isNode(k) ? k : Text(k))) };
   };
 }
-for (const type of ["VStack", "HStack", "ZStack", "Spacer", "Text", "Icon", "Button", "Circle", "Dots", "Gauge", "Link"]) window[type] = nodeMaker(type);
+for (const type of ["VStack", "HStack", "ZStack", "Spacer", "Text", "Icon", "Button", "Circle", "Dots", "Gauge", "Link", "Input"]) window[type] = nodeMaker(type);
 
 const darkMode = matchMedia("(prefers-color-scheme: dark)");
 function css(color) {   // "#RRGGBB", { light, dark } hoặc { color, opacity }
@@ -69,7 +69,15 @@ function draw(node, parent, act) {
   if (node.type === "Button") {
     el.type = "button";
     el.disabled = !!p.hidden;
-    el.onclick = () => act(p.action, p.args);
+    el.onclick = () => (p.tap ? p.tap() : act(p.action, p.args));
+  }
+  if (node.type === "Input") {   // ô gõ, chỉ bản web có. Chữ đang gõ giữ trong p.draft để vẽ lại không mất
+    const box = document.createElement("input");
+    Object.assign(box, { value: p.draft.text, placeholder: p.hint, lang: "en", autocomplete: "off", spellcheck: false, enterKeyHint: "go" });
+    box.setAttribute("autocapitalize", "none"); box.setAttribute("autocorrect", "off"); box.setAttribute("aria-label", p.name);
+    box.oninput = () => { p.draft.text = box.value; };
+    box.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); p.enter(); } };
+    el.append(box);
   }
   if (node.type === "Link") {   // đường dẫn đọc phát âm thì đọc ngay, không rời trang
     el.href = p.url;

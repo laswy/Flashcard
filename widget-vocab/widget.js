@@ -4,7 +4,7 @@
 // Tệp này vượt cỡ cho phép của widget.js, nên widget tải về và giữ sẵn một phần. Bản web giữ cả kho trong BOOK.
 const TOTAL = 10000, WORK = 1000, MIX = 4;   // cứ 4 từ mới thì 3 từ thông dụng, 1 từ công việc
 const LIST = "https://laswy.github.io/Flashcard/widget-vocab/words.txt";
-const AHEAD_WORDS = 800, OLD_WORDS = 300, KEEP = 7 * 24 * 3600000;   // số từ sắp học và từ đã thuộc giữ sẵn. Mỗi tuần đổi phần từ đã thuộc để ôn
+const AHEAD_WORDS = 800, OLD_WORDS = 300, KEEP = 7 * 24 * 3600000;   // số từ sắp học và từ sắp đến ngày ôn giữ sẵn. Mỗi tuần tải lại một lần
 // vài từ đầu, đủ cho lần mở đầu tiên khi chưa có mạng
 const FIRST = {
   0: "Connect|kəˈnekt|Kết nối|P",
@@ -33,14 +33,18 @@ const vocab = () => globalThis.BOOK || (book ??= Object.fromEntries(Object.entri
 const has = i => !!vocab()[i];
 const wordAt = i => vocab()[i] || vocab()[WORK];
 const coreOf = s => s.core ?? Math.max(0, ...s.batch.map(i => i - WORK + 1));   // bản lưu cũ chưa có core: suy ra từ các từ đang học
-const learnedIds = s => [...Array(s.seen).keys(), ...Array.from({ length: coreOf(s) }, (_, i) => WORK + i)].filter(i => !s.batch.includes(i));
+const introduced = (s, i) => (i < WORK ? i < s.seen : i - WORK < coreOf(s));   // đã được đưa ra theo thứ tự
+const learnedIds = s => [...Array(s.seen).keys(), ...Array.from({ length: coreOf(s) }, (_, i) => WORK + i), ...(s.early ?? [])].filter(i => !s.batch.includes(i));
 function nextWord(s) {   // seen: số từ công việc đã đưa ra, core: số từ thông dụng đã đưa ra. Hết kho thì trả về -1
-  const more = s.core < TOTAL - WORK;
-  if (s.seen < WORK && (!more || (s.seen + s.core) % MIX === MIX - 1)) return s.seen++;
-  return more ? WORK + s.core++ : -1;
+  for (;;) {
+    const more = s.core < TOTAL - WORK, work = s.seen < WORK && (!more || (s.seen + s.core) % MIX === MIX - 1);
+    const i = work ? s.seen++ : more ? WORK + s.core++ : -1;
+    if (i < 0 || !s.early?.includes(i)) return i;
+    s.early = s.early.filter(x => x !== i);   // người học đã tự chọn hoặc bỏ qua từ này trước khi tới lượt
+  }
 }
 function nextWords(s, count) {
-  const at = { seen: s.seen, core: coreOf(s) }, out = [];
+  const at = { seen: s.seen, core: coreOf(s), early: s.early }, out = [];
   for (let i; out.length < count && (i = nextWord(at)) >= 0;) out.push(i);
   return out;
 }
@@ -48,14 +52,13 @@ async function stock(ctx) {   // widget: tải lại phần từ giữ sẵn khi
   if (globalThis.BOOK) return;
   const s = ctx.state;
   book = null;
-  if ([...s.batch, ...nextWords(s, 20)].every(has) && ctx.now - storage.get("wordsAt", 0) < KEEP) return;
+  if ([...s.batch, ...nextWords(s, 20), ...dueIds(s, ctx.now).slice(0, 20)].every(has) && ctx.now - storage.get("wordsAt", 0) < KEEP) return;
   try {
     const r = await Promise.race([fetch(LIST), sleep(8000).then(() => null)]);
     if (!r?.ok) return;
     const lines = (await r.text()).trim().split("\n");
     if (lines.length < TOTAL) return;
-    const old = learnedIds(s), ids = [...s.batch, ...(s.quiz?.picks ?? []), s.show, ...nextWords(s, AHEAD_WORDS)];
-    for (let n = Math.min(OLD_WORDS, old.length); n > 0; n--) ids.push(old.splice(Math.floor(Math.random() * old.length), 1)[0]);
+    const ids = [...s.batch, ...(s.quiz?.picks ?? []), s.show, ...nextWords(s, AHEAD_WORDS), ...dueIds(s, Infinity).slice(0, OLD_WORDS)];
     storage.set("words", Object.fromEntries(ids.map(i => [i, lines[i]])));
     storage.set("wordsAt", ctx.now);
     book = null;
@@ -139,7 +142,7 @@ const meal = (ctx, size) => HStack({ spacing: 3 }, Array.from({ length: FULL_FOO
 
 // ---- Từ đang học ----
 const slot = (now, every) => Math.floor(now / (every * 60000));
-const known = s => s.seen + coreOf(s) - s.batch.length;
+const known = s => s.seen + coreOf(s) + (s.early?.length ?? 0) - s.batch.length;
 const secs = s => Math.round(s.every * 60), fast = s => secs(s) < 300, burst = ctx => globalThis.NO_BURST_LIMIT ? Infinity : (ctx.family === "extraLarge" ? BURST_TALL : BURST);
 const SPEAK = "https://laswy.github.io/Flashcard/say.html#";   // widget iOS không phát được tiếng, nên nút nghe mở trang này. Bản web đọc ngay tại chỗ
 const quick = ctx => fast(ctx.state) && ctx.now < ctx.state.quickAt + burst(ctx) * secs(ctx.state) * 1000;
@@ -152,39 +155,92 @@ function fillBatch(s) {
   s.core = coreOf(s);
   for (let i; s.batch.length < LEARNING && (i = nextWord(s)) >= 0;) s.batch.push(i);
 }
+
+// ---- Lịch ôn và mục tiêu ngày ----
+const STEPS = [1, 3, 7, 16, 35];   // thuộc rồi thì ôn lại sau từng này ngày. Qua hết các bước thì thôi hỏi
+const MOST_REVIEW = 2500, CATCH_UP = 20;   // giữ bản lưu dưới giới hạn 64 KB. Từ thuộc trước khi có lịch: ôn dần mỗi ngày 20 từ
+// review: { từ: ngày ôn * 10 + bước }, miss: { từ: số lần sai }, early: từ học hoặc bỏ qua trước khi tới lượt
+// days: { ngày: số từ đã xong }, goal: mục tiêu mỗi ngày, streak: chuỗi ngày đạt mục tiêu, tính đến ngày day
+const EXTRA = () => ({ review: null, miss: {}, early: [], days: {}, goal: 10, streak: { n: 0, day: 0 } });
+const dayOf = ms => Math.floor((ms - new Date(ms).getTimezoneOffset() * 60000) / 86400000);   // số thứ tự của ngày theo giờ trên máy
+const dueDay = mark => Math.floor(mark / 10);
+function dueIds(s, now) {   // từ đã đến ngày ôn, quá hạn lâu nhất đứng trước
+  const today = now === Infinity ? Infinity : dayOf(now);
+  return Object.entries(s.review ?? {}).filter(([i, mark]) => dueDay(mark) <= today && !s.batch.includes(+i)).sort((a, b) => a[1] - b[1]).map(([i]) => +i);
+}
+function upgrade(s, now) {   // bản lưu cũ chưa có lịch ôn
+  for (const [k, v] of Object.entries(EXTRA())) s[k] ??= v;
+  s.early = s.early.filter(i => !introduced(s, i));
+  if (!s.review) s.review = Object.fromEntries(learnedIds(s).slice(-MOST_REVIEW).map((i, n) => [i, (dayOf(now) + Math.floor(n / CATCH_UP)) * 10]));
+}
+function plan(s, word, step, day) {
+  if (step >= STEPS.length) { delete s.review[word]; return; }
+  s.review[word] = (day + STEPS[step]) * 10 + step;
+  const all = Object.keys(s.review);
+  if (all.length > MOST_REVIEW) delete s.review[all.reduce((a, b) => (s.review[b] > s.review[a] ? b : a))];
+}
+function reach(s, day) {   // vừa đạt mục tiêu của ngày này thì nối chuỗi
+  if ((s.days[day] || 0) < s.goal || s.streak.day >= day) return;
+  s.streak = { n: s.streak.day === day - 1 ? s.streak.n + 1 : 1, day };
+}
+function count(s, day) {   // xong một từ: thuộc từ mới, hoặc ôn đúng một từ đến hạn
+  s.days = Object.fromEntries(Object.entries({ ...s.days, [day]: (s.days[day] || 0) + 1 }).filter(([d]) => d > day - 30));
+  reach(s, day);
+}
+const streakOf = (s, now) => (s.streak && s.streak.day >= dayOf(now) - 1 ? s.streak.n : 0);
+
 const senses = i => wordAt(i)[2].toLowerCase().replace(/\(.*?\)/g, "").split(",").map(x => x.trim());
 const alike = (a, b) => a === b || senses(a).some(x => senses(b).includes(x));   // trùng nghĩa thì không cùng làm đáp án
 function ask(ctx) {
-  const s = ctx.state, now = s.quiz ? s.quiz.word : shown(ctx), old = learnedIds(s).filter(i => i !== now && has(i));
+  const s = ctx.state, now = s.quiz ? s.quiz.word : shown(ctx), due = dueIds(s, ctx.now).filter(i => i !== now && has(i));
   const ready = s.batch.filter(has), fromBatch = ready.filter(i => i !== now);
-  const review = old.length > 0 && (!fromBatch.length || Math.random() < 0.25);   // thỉnh thoảng ôn từ đã thuộc
-  const word = any(review ? old : fromBatch.length ? fromBatch : ready.length ? ready : [shown(ctx)]);
+  const review = due.length > 0 && (!fromBatch.length || Math.random() < 0.6);   // có từ đến ngày ôn thì hỏi nhiều hơn từ mới
+  const word = any(review ? due.slice(0, 10) : fromBatch.length ? fromBatch : ready.length ? ready : [shown(ctx)]);
   const picks = [word], all = Object.keys(vocab()).map(Number), same = all.filter(i => vocab()[i][3] === vocab()[word][3]);
   for (const list of [same, all]) for (let n = 0; picks.length < 4 && n < 200; n++) { const i = any(list); if (!picks.some(p => alike(p, i))) picks.push(i); }
   const at = Math.floor(Math.random() * 4); [picks[0], picks[at]] = [picks[at], picks[0]];
-  s.quiz = { word, picks, at: ctx.now };
+  s.quiz = { word, picks, at: ctx.now, kind: globalThis.kindFor?.(s, word) };   // widget chỉ có kiểu chọn nghĩa, bản web có thêm kiểu khác
 }
 
 // ---- Đồng bộ với bản web ----
 // Địa chỉ ô lưu trên máy chủ (sync-server), để trống thì chỉ lưu tại chỗ. Bản web tự đặt SYNC_URL, và SYNC_HEADERS khi có tài khoản. Không ghi địa chỉ thật vào kho mã công khai.
 const SYNC = globalThis.SYNC_URL || "";
-const SHARED = ["pet", "food", "kg", "at", "batch", "seen", "core", "hits", "last"];   // phần chung, còn câu hỏi và nhịp đổi từ là của riêng từng nơi
+const SHARED = ["pet", "food", "kg", "at", "batch", "seen", "core", "hits", "last", ...Object.keys(EXTRA())];   // phần chung, còn câu hỏi và nhịp đổi từ là của riêng từng nơi
 const MOST_OPS = 400, WAIT = 4000;
-function apply(s, op) {   // một việc đã làm: trả lời một từ, hoặc đổi thú cưng. Trả về true nếu vừa thuộc thêm từ
+function choose(s, word, learning) {   // tự chọn một từ để học (hoặc học lại), hoặc báo là đã biết
+  if (!introduced(s, word) && !s.early.includes(word)) s.early = [...s.early, word];
+  s.batch = s.batch.filter(i => i !== word);
+  delete s.review[word]; delete s.hits[word];
+  if (learning) s.batch.push(word); else { delete s.miss[word]; fillBatch(s); }
+}
+function apply(s, op) {   // một việc đã làm: trả lời một từ, đổi thú cưng, chọn từ, đổi mục tiêu. Trả về true nếu vừa thuộc thêm từ
   if (op.pet !== undefined) { s.pet = op.pet; return false; }
   s.core = coreOf(s);
+  upgrade(s, op.at);
+  const day = dayOf(op.at);
+  if (op.goal) { s.goal = op.goal; reach(s, day); return false; }
+  if (op.learn !== undefined) { choose(s, op.learn, true); return false; }
+  if (op.skip !== undefined) { choose(s, op.skip, false); return false; }
   const at = Math.max(op.at, s.at || 0), then = { state: s, now: at }, word = op.word;
   if (!op.right) {   // từ sai phải học lại từ đầu
-    s.hits[word] = 0;
+    s.hits[word] = 0; s.miss[word] = (s.miss[word] || 0) + 1; delete s.review[word];
     if (!s.batch.includes(word)) s.batch.push(word);
     return false;
   }
   s.kg = Math.min(KG.max, weight(then) + KG.word);
   s.food = Math.min(FULL_FOOD, food(then) + GAIN); s.at = at;
-  if (!s.batch.includes(word)) return false;
+  if (!s.batch.includes(word)) {
+    const mark = s.review[word];
+    if (mark === undefined || dueDay(mark) > day) return false;   // chưa đến ngày ôn
+    plan(s, word, mark % 10 + 1, day);
+    if (s.miss[word] && !--s.miss[word]) delete s.miss[word];
+    count(s, day);
+    return false;
+  }
   s.hits[word] = (s.hits[word] || 0) + 1;
   if (s.hits[word] < HITS) return false;
   s.batch = s.batch.filter(i => i !== word); delete s.hits[word]; fillBatch(s);
+  plan(s, word, 0, day); count(s, day);
   return true;
 }
 const newDevice = () => "d" + Math.random().toString(36).slice(2, 10);
@@ -197,6 +253,8 @@ function adopt(s, got) {   // nhận bản mới hơn từ máy chủ, rồi là
   const core = got.state.core ?? Math.max(coreOf(got.state), s.v ? coreOf(s) : 0);   // bản cũ của app lưu mà bỏ mất core
   for (const k of SHARED) if (got.state[k] !== undefined) s[k] = got.state[k];
   s.core = core;
+  for (const k of Object.keys(EXTRA())) if (got.state[k] === undefined) delete s[k];   // máy chủ chưa có lịch ôn: tính lại từ đầu, rồi làm lại các việc chờ gửi
+  upgrade(s, Date.now());
   s.v = got.v;
   s.ops = s.ops.filter(op => op.n > (s.last[s.device] || 0));
   for (const op of s.ops) { apply(s, op); s.last[s.device] = op.n; }
@@ -223,13 +281,14 @@ async function sync(ctx, send) {   // mất mạng thì thôi: việc chưa gử
 
 widget = {
   layout: 2,
-  initialState: { every: 15, pet: 0, food: 2, kg: 5, at: 0, batch: [1000, 1001, 1002, 1003, 1004, 0], seen: 1, core: null, hits: {}, quiz: null, show: 0, say: "", sayAt: 0, right: false, quickAt: 0, device: "", v: 0, n: 0, ops: [], last: {} },
+  initialState: { every: 15, pet: 0, food: 2, kg: 5, at: 0, batch: [1000, 1001, 1002, 1003, 1004, 0], seen: 1, core: null, hits: {}, quiz: null, show: 0, say: "", sayAt: 0, right: false, quickAt: 0, device: "", v: 0, n: 0, ops: [], last: {}, ...EXTRA() },
   refreshMinutes: 30,
   leftOut: { small: ["pace", "swap"] },
   async load(ctx) {
     const s = ctx.state;
     s.device ||= newDevice();
     await sync(ctx, false);
+    upgrade(s, ctx.now);
     await stock(ctx);
     if (!s.at) s.at = ctx.now;
   },
@@ -286,7 +345,7 @@ widget = {
     const pace = (name, o) => Button({ action: "pace" }, HStack({ spacing: 6, clip: "capsule", border: { color: { color: INK, opacity: 0.2 }, width: 1 }, ...o }, Icon(idle ? "play" : "clock", { font: 17, weight: "semibold", color: INK, label: idle ? "Chạy lại" : "Đổi nhịp" }), t(name, 15, "semibold", { padding: { trailing: 4 } })));
     const choice = i => {   // trả lời sai: ô sai mờ đi, ô đúng đậm lên và là nút đi tiếp
       const missed = quiz.miss !== undefined, key = missed && i === quiz.word;
-      return Button({ action: "answer", args: { pick: i }, hidden: missed && !key }, VStack({ ...WIDE, height: f === "small" || f === "medium" ? 36 : 40, padding: { horizontal: 8 }, cornerRadius: 14, background: key ? INK : P("#FFB06E", "#512A01") }, t(wordAt(i)[2], 13, "semibold", { lineLimit: 2, textAlign: "center", ...(key ? { color: P("#FFC79B", "#3C1E01") } : {}) })));
+      return Button({ action: "answer", args: { pick: i }, hidden: missed && !key }, VStack({ ...WIDE, height: f === "small" || f === "medium" ? 36 : 40, padding: { horizontal: 8 }, cornerRadius: 14, background: key ? INK : P("#FFB06E", "#512A01") }, t(wordAt(i)[quiz.kind === "pick" ? 0 : 2], 13, "semibold", { lineLimit: 2, textAlign: "center", ...(key ? { color: P("#FFC79B", "#3C1E01") } : {}) })));
     };
     const grid = picks => VStack({ spacing: 8, margin: LOW, ...WIDE }, HStack({ spacing: 8 }, choice(picks[0]), choice(picks[1])), HStack({ spacing: 8 }, choice(picks[2]), choice(picks[3])));
 
@@ -309,6 +368,7 @@ widget = {
     const head = HStack({ spacing: 16, ...WIDE }, pet(cell), VStack({ align: "leading", spacing: 6, ...LEFT }, t(moodOf(ctx), 28, "bold", { minScale: 0.7 }), meal(ctx, 16), second(buildOf(ctx).name + " · " + kilos(ctx)), second("Đã thuộc " + known(s) + "/" + TOTAL.toLocaleString("vi-VN") + (late(ctx) ? " · chờ gửi" : ""), 15, { minScale: 0.7, ...LEFT })));
     const lesson = [word(xl ? 34 : 28), sound(xl ? 17 : 15, { padding: { top: 6 } })];
     const list = n => VStack({ align: "leading", spacing: 12, ...LEFT }, HStack({ spacing: 8, ...WIDE }, t("Đang học", 17, "semibold", LEFT), auto()), s.batch.filter(i => has(i) && (i !== shown(ctx) || quiz)).slice(0, n).map(i => HStack({ spacing: 8, ...WIDE }, t(wordAt(i)[0], 15, "semibold", { width: 128, minScale: 0.8, frameAlign: "leading" }), second(quiz ? "" : wordAt(i)[2], 15, { lineLimit: 1, minScale: 0.7, ...LEFT }), second((s.hits[i] || 0) + "/" + HITS))));
+    if (quiz?.kind && globalThis.askView) return askView(ctx, { col, head, lesson, means, hear, stop, gap, LOW, grid });
     return VStack(col, head, gap(12), quiz ? HStack({ align: "top", spacing: 8, ...WIDE }, VStack({ align: "leading", spacing: 0, ...LEFT }, lesson), hear, stop) : HStack({ align: "top", spacing: 8, ...WIDE }, VStack({ align: "leading", spacing: 0, ...LEFT }, lesson), hear), quiz ? null : means(20, { padding: { top: 6 } }), xl ? [gap(12), list(quiz ? 4 : 5)] : quiz ? null : [gap(8), auto()], gap(12),
       quiz ? grid(quiz.picks) : HStack({ spacing: 8, margin: LOW, ...WIDE }, main(feed, "feed", undefined, WIDE), pace("Mỗi " + paceName(s), { height: 40, width: 148 })));
   },
