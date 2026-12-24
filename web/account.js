@@ -63,7 +63,7 @@ let moving = false;   // đang đổi tài khoản: phần học thôi ghi vào 
       <button type="button" data-view="in">Quay lại đăng nhập</button>`,
     code: () => `<h1>Lưu mã khôi phục</h1><p>Đây là cách duy nhất để lấy lại tài khoản khi quên mật khẩu. Mã chỉ hiện một lần.</p>
       <output></output><button type="button" data-copy>Chép mã</button><button type="button" class="strong" data-reload>Tôi đã lưu mã</button>`,
-    me: () => `<h1>${ACCOUNT.name}</h1><p>Đã thuộc ${known(state)}/${WORDS.length} từ. Tiến độ tự lưu vào tài khoản.</p>
+    me: () => `<h1>${ACCOUNT.name}</h1><p>Đã thuộc ${known(state)}/${TOTAL.toLocaleString("vi-VN")} từ. Tiến độ tự lưu vào tài khoản.</p>
       <button type="button" class="strong" data-close>Học tiếp</button><form data-do="out"><p class="error" role="alert"></p><button>Đăng xuất</button></form>${INSTALL}
       <details data-link><summary>Nối với tiến độ của widget</summary><form data-do="link"><label>Liên kết đồng bộ<input name="link" autocomplete="off" required></label><p>Tiến độ hiện tại của tài khoản sẽ được thay bằng tiến độ của widget.</p><p class="error" role="alert"></p><button>Nối và thay tiến độ</button></form></details>
       <details><summary>Tạo mã khôi phục mới</summary><form data-do="recovery">${password("current")}<p class="error" role="alert"></p><button>Tạo mã mới</button></form></details>
