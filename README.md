@@ -1,6 +1,9 @@
 # Thú cưng từ vựng
 
-1. `widget-vocab/`: widget cho iPhone (chạy trong ứng dụng Claude). `widget.js` có danh sách 1000 từ, thú cưng và toàn bộ luật chơi.
+1. `widget-vocab/`: widget cho iPhone (chạy trong ứng dụng Claude). `widget.js` có thú cưng và toàn bộ luật chơi. `words.txt` là kho 10.000 từ: 1.000 từ công việc, rồi 9.000 từ thông dụng xếp từ hay gặp đến ít gặp. Từ mới được đưa ra theo tỷ lệ 3 từ thông dụng, 1 từ công việc.
+   1. Mỗi dòng: `từ|phiên âm|nghĩa|nhóm`. Tiến độ của người học lưu theo số thứ tự dòng, nên chỉ sửa tại chỗ, không đổi thứ tự hay xóa dòng.
+   2. Bản web tải cả kho (`web/words.js`). Widget tải từ trang GitHub Pages và giữ sẵn khoảng 1.100 từ, nên phải gộp thay đổi vào trang trước khi đưa widget lên.
+   3. Danh sách từ chọn theo tần suất của [wordfreq](https://github.com/rspeer/wordfreq) và [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0). Phiên âm từ [CMUdict](https://github.com/cmusphinx/cmudict). Nghĩa tiếng Việt do Claude viết.
 2. `index.html` và `web/`: bản web. Trang chạy đúng tệp `widget-vocab/widget.js`, nên sửa luật chơi hoặc từ vựng một lần là đổi cả hai nơi.
    1. `web/nodes.js` vẽ các khối của widget bằng HTML.
    2. `web/app.js` giữ tiến độ trong trình duyệt và xử lý khi chạm.
@@ -9,7 +12,7 @@
    5. `web/account.js` là phần đăng nhập, `web/link.js` nối trang với máy chủ.
 3. `manifest.webmanifest`, `sw.js` và `web/icon-*.png` để cài trang web thành app và mở được khi mất mạng. Trên iPhone: mở trang bằng Safari, bấm Chia sẻ, chọn Thêm vào Màn hình chính. App trên màn hình chính không dùng chung dữ liệu với Safari, nên cần đăng nhập lại trong app.
 
-Khi đổi tệp `.js` hoặc `.css`, tăng số `?v=` trong `index.html` và `say.html`, để trình duyệt không dùng bản cũ.
+Khi đổi tệp `.js`, `.css` hoặc `words.txt`, tăng số `?v=` trong `index.html`, `say.html` và `web/words.js`, để trình duyệt không dùng bản cũ.
 
 Chạy thử: `python3 -m http.server`, rồi mở `http://localhost:8000`.
 
@@ -28,6 +31,6 @@ Chạy thử: `npm run dev` trong `sync-server/`, rồi mở trang ở `http://l
 
 1. Đưa máy chủ lên: trong Cloudflare, tạo Worker từ kho GitHub này với thư mục gốc `sync-server`, hoặc chạy `npm install && npx wrangler deploy` trong thư mục đó.
 2. Bản web: mở trang một lần với `#sync=<địa chỉ ô lưu>`. Thêm `&known=<số từ>` để đặt số từ đã thuộc, chỉ có tác dụng khi ô lưu còn trống.
-3. Widget: trong bản đưa lên iPhone, ghi địa chỉ vào hằng `SYNC` ở `widget.js`, và tên máy chủ vào `hosts` ở `widget.json`.
+3. Widget: trong bản đưa lên iPhone, ghi địa chỉ vào hằng `SYNC` ở `widget.js`, và thêm tên máy chủ vào `hosts` ở `widget.json`.
 
 Mỗi câu trả lời được gửi ngay. Khi mất mạng, việc đã làm nằm chờ và được ghép vào bản chung ở lần gửi sau. Widget tự nhận bản mới khoảng 30 phút một lần, hoặc khi chạm "Cho ăn".

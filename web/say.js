@@ -38,7 +38,7 @@ function open() {
   const [first, list = "", ...rest] = window.location.hash.slice(1).split("/");
   let asked = "";
   try { asked = decodeURIComponent(first); } catch {}
-  const word = WORDS.find(w => w[0] === asked), more = list.split(",").filter(Boolean).map(i => WORDS[i]).filter(w => w && w !== word);
+  const word = Object.values(vocab()).find(w => w[0] === asked), more = list.split(",").filter(Boolean).map(i => vocab()[i]).filter(w => w && w !== word);
   words = word ? [word, ...more] : [];
   at = 0;
   secret = rest.includes("quiz");
@@ -54,4 +54,4 @@ $("auto").onclick = () => {
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && autoOn()) read(); });
 addEventListener("hashchange", open);
-open();
+loadWords().then(open);

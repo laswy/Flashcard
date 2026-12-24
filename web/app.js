@@ -1,7 +1,7 @@
 // Chạy widget-vocab/widget.js trên trình duyệt: giữ trạng thái, gọi hành động khi chạm, vẽ lại theo giờ.
 const FAMILY = "extraLarge", WIDTH = 342, HEIGHT = 554, EDGE = 16;
 const stage = document.getElementById("widget");
-let drawn = "", readWord = -1;
+let drawn = "", readWord = -1, ready = false;   // ready: đã tải xong kho từ
 globalThis.NO_BURST_LIMIT = true;   // chỉ iOS mới giới hạn số hình của một đợt nhanh
 globalThis.AUTO_LABEL = () => (autoOn() ? "Tự đọc: bật" : "Tự đọc: tắt");
 function toggleAuto() {
@@ -15,7 +15,7 @@ function readAloud() {   // tự đọc mỗi khi từ trên màn hình đổi. 
   const ctx = context(), word = asking(ctx) ? state.quiz.word : shown(ctx);
   if (word === readWord) return;
   readWord = word;
-  speak(WORDS[word][0], { failed: why => { if (why === "not-allowed") addEventListener("click", () => { readWord = -1; readAloud(); }, { once: true }); } });
+  speak(wordAt(word)[0], { failed: why => { if (why === "not-allowed") addEventListener("click", () => { readWord = -1; readAloud(); }, { once: true }); } });
 }
 
 function readState() {
@@ -39,6 +39,7 @@ async function run(step, args) {
 const tap = (name, args) => run(widget.actions[name], args);
 
 function paint() {
+  if (!ready) return;
   readAloud();
   const tree = widget.render(context()), look = JSON.stringify([tree, darkMode.matches]);
   if (look === drawn) return;
@@ -61,7 +62,7 @@ darkMode.addEventListener("change", paint);
 setInterval(paint, 1000);
 const pull = ctx => sync(ctx, true);   // gửi việc còn chờ, hoặc nhận bản mới
 document.addEventListener("visibilitychange", () => { if (!document.hidden) run(pull); });
-addEventListener("online", () => run(pull));
+addEventListener("online", async () => { await loadWords(); run(pull); });
 setInterval(() => { if (SYNC && !document.hidden) run(pull); }, 15000);
 
 async function flush() {   // gửi hết trước khi đăng xuất. false: còn việc chưa gửi được
@@ -74,12 +75,12 @@ async function start(ctx) {
   const s = ctx.state;
   if (s.ops.length) await sync(ctx, true);   // việc còn chờ từ lần trước
   if (!SYNC || s.v || !START_KNOWN) return;
-  s.seen = Math.min(WORDS.length, START_KNOWN); s.batch = []; s.hits = {};
+  s.seen = Math.min(WORK, START_KNOWN); s.core = 0; s.batch = []; s.hits = {};
   fillBatch(s);
   act(s, { pet: s.pet, at: ctx.now });
   await sync(ctx, true);
 }
 place();
-run(start);
+loadWords().then(() => { ready = true; run(start); });
 openAccount();
 navigator.serviceWorker?.register("sw.js").catch(e => console.log("offline", e));
