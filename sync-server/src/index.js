@@ -9,7 +9,7 @@
 import { DurableObject } from "cloudflare:workers";
 export { Account } from "./account.js";
 
-const MOST = 32 * 1024;   // ký tự
+const MOST = 60 * 1024;   // ký tự
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, PUT, POST", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Max-Age": "86400" };
 const reply = (status, body) => Response.json(body, { status, headers: { ...CORS, "Cache-Control": "no-store" } });
 const CODE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -24,7 +24,7 @@ export class Save extends DurableObject {
   async write(base, state) {
     const now = await this.read();
     if (now.v !== base) return { saved: false, ...now };
-    await this.ctx.storage.put("save", { v: base + 1, state });
+    await this.ctx.storage.put("save", { v: base + 1, state: { ...now.state, ...state } });   // bản app cũ không biết các mục mới thì mục đó giữ nguyên
     return { saved: true, v: base + 1 };
   }
   async wipe() { await this.ctx.storage.deleteAll(); }

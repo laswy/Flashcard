@@ -1,0 +1,31 @@
+/* Màn hình mục tiêu, danh sách từ, và ô gõ trong câu hỏi */
+#widget input { width: 100%; height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--well); color: var(--ink); font: inherit; font-size: 20px; font-weight: 600; }
+#widget input::placeholder, .sheet input::placeholder { color: var(--ink); opacity: .7; }
+#widget input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.sheet h2 { margin: 20px 0 8px; font-size: 17px; }
+.sheet .note { font-size: 14px; }
+.sheet .picks { display: flex; gap: 8px; margin-bottom: 8px; }
+.sheet .picks button { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; font-size: 15px; }
+.sheet .picks [aria-pressed=true] { background: var(--ink); color: var(--ground); box-shadow: none; }
+.sheet .check { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; font-weight: 400; font-size: 16px; }
+.sheet .check input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--accent); }
+
+.chart { position: relative; display: flex; gap: 8px; margin-bottom: 12px; }
+.chart > div { flex: 1; text-align: center; font-size: 14px; }
+.chart span, .chart small { display: block; height: 20px; line-height: 20px; font-size: 14px; }
+.chart b { display: block; height: 96px; margin: 0 auto; max-width: 24px; background: linear-gradient(var(--accent), var(--accent)) bottom / 100% calc(var(--part) * 100%) no-repeat; }
+.chart .now small { font-weight: 700; }
+.chart i { position: absolute; left: 0; right: 0; bottom: calc(20px + 96px * var(--goal)); border-top: 1.5px dashed color-mix(in srgb, var(--ink) 45%, transparent); }
+
+#words .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+#words .top h1 { margin: 0; }
+#words .top button { width: auto; min-height: 44px; margin: 0; }
+#words input { margin: 0 0 12px; font-size: 16px; }
+#words p:empty { display: none; }
+#words ul { list-style: none; margin: 0 0 12px; padding: 0; }
+#words li { padding: 12px 0; border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); overflow-wrap: anywhere; }
+#words li strong { font-size: 18px; color: var(--accent); }
+#words li small { font-size: 14px; }
+#words .acts { display: flex; gap: 8px; margin-top: 8px; }
+#words .acts button { width: auto; min-height: 44px; margin: 0; padding: 4px 14px; font-size: 15px; }
+#words [hidden] { display: none; }

@@ -9,12 +9,22 @@
    2. `web/app.js` giữ tiến độ trong trình duyệt và xử lý khi chạm.
    3. `web/icons.js` là biểu tượng Phosphor.
    4. `web/speak.js` đọc từ bằng giọng Anh Mỹ có sẵn trong máy. `say.html` là trang nghe phát âm mà widget iPhone mở, vì widget iOS không phát được tiếng. Chế độ tự đọc: trên bản web, đọc mỗi khi từ đổi; ở `say.html`, đọc lần lượt các từ đang học.
-   5. `web/account.js` là phần đăng nhập, `web/link.js` nối trang với máy chủ.
+   5. `web/quiz.js` thêm các kiểu câu hỏi chỉ bản web có: nghe rồi chọn nghĩa, xem nghĩa rồi chọn từ, xem nghĩa rồi gõ từ. `web/goal.js` là nút và màn hình mục tiêu ngày. `web/list.js` là màn hình "Từ của tôi".
+   6. `web/account.js` là phần đăng nhập, `web/link.js` nối trang với máy chủ.
 3. `manifest.webmanifest`, `sw.js` và `web/icon-*.png` để cài trang web thành app và mở được khi mất mạng. Trên iPhone: mở trang bằng Safari, bấm Chia sẻ, chọn Thêm vào Màn hình chính. App trên màn hình chính không dùng chung dữ liệu với Safari, nên cần đăng nhập lại trong app.
 
 Khi đổi tệp `.js`, `.css` hoặc `words.txt`, tăng số `?v=` trong `index.html`, `say.html` và `web/words.js`, để trình duyệt không dùng bản cũ.
 
 Chạy thử: `python3 -m http.server`, rồi mở `http://localhost:8000`.
+
+## Lịch ôn và mục tiêu
+
+Luật nằm trong `widget.js`, dùng chung cho widget và bản web.
+
+1. Trả lời đúng 2 lần thì thuộc, sau đó từ được hỏi lại sau 1, 3, 7, 16 và 35 ngày. Trả lời đúng khi đến hạn thì sang bước kế tiếp, sai thì học lại từ đầu. Qua hết các bước thì thôi hỏi.
+2. Từ thuộc trước khi có lịch được chia ra ôn dần, mỗi ngày 20 từ.
+3. Mục tiêu ngày đếm số từ vừa thuộc và số từ ôn đúng khi đến hạn, tính cả câu trả lời trên widget. Đạt mục tiêu thì nối chuỗi ngày.
+4. Bản lưu có thêm các mục này. Máy chủ giữ nguyên mục mà bản app cũ không gửi lên, nên phải đưa `sync-server` lên trước khi gộp thay đổi vào trang, rồi mới đưa widget lên.
 
 ## Tài khoản
 

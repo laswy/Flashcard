@@ -11,11 +11,17 @@ function toggleAuto() {
   paint();
 }
 function readAloud() {   // tự đọc mỗi khi từ trên màn hình đổi. Trình duyệt chặn tiếng trước lần chạm đầu tiên thì chờ lần chạm đó
-  if (!autoOn() || document.hidden) return;
-  const ctx = context(), word = asking(ctx) ? state.quiz.word : shown(ctx);
-  if (word === readWord) return;
-  readWord = word;
-  speak(wordAt(word)[0], { failed: why => { if (why === "not-allowed") addEventListener("click", () => { readWord = -1; readAloud(); }, { once: true }); } });
+  if (document.hidden) return;
+  const ctx = context(), quiz = asking(ctx) ? state.quiz : null, listen = quiz?.kind === "listen", word = quiz ? quiz.word : shown(ctx);
+  if (!autoOn() && !listen) return;
+  if (hiding(quiz) && !listen) { readWord = -1; return; }   // đọc lên là lộ đáp án
+  const key = listen ? word + "@" + quiz.at : word;
+  if (key === readWord) return;
+  readWord = key;
+  speak(wordAt(word)[0], { failed: why => {
+    if (listen && why !== "not-allowed" && why !== "interrupted" && why !== "canceled" && state.quiz?.kind === "listen") { noVoice(); delete state.quiz.kind; paint(); return; }   // máy không đọc được: hỏi kiểu thường
+    if (why === "not-allowed") addEventListener("click", () => { readWord = -1; readAloud(); }, { once: true });
+  } });
 }
 
 function readState() {
@@ -41,6 +47,8 @@ const tap = (name, args) => run(widget.actions[name], args);
 function paint() {
   if (!ready) return;
   readAloud();
+  showToday();
+  if (typing()) return;   // đang gõ thì chưa vẽ lại, kẻo bàn phím đóng mất
   const tree = widget.render(context()), look = JSON.stringify([tree, darkMode.matches]);
   if (look === drawn) return;
   drawn = look;
@@ -50,6 +58,7 @@ function paint() {
   stage.replaceChildren(root);
   fitTexts(stage);
   if (focus >= 0) stage.querySelectorAll("button")[focus]?.focus();
+  focusInput();
 }
 function place() {   // cùng một bố cục với widget, phóng cho vừa màn hình
   const top = document.querySelector("header").offsetHeight, room = innerHeight - top, scale = Math.min(innerWidth / WIDTH, room / HEIGHT);
@@ -75,7 +84,7 @@ async function start(ctx) {
   const s = ctx.state;
   if (s.ops.length) await sync(ctx, true);   // việc còn chờ từ lần trước
   if (!SYNC || s.v || !START_KNOWN) return;
-  s.seen = Math.min(WORK, START_KNOWN); s.core = 0; s.batch = []; s.hits = {};
+  s.seen = Math.min(WORK, START_KNOWN); s.core = 0; s.batch = []; s.hits = {}; s.review = null; s.early = [];
   fillBatch(s);
   act(s, { pet: s.pet, at: ctx.now });
   await sync(ctx, true);
