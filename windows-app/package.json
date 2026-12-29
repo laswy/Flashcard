@@ -1,0 +1,44 @@
+{
+  "name": "vocab-pet-windows",
+  "productName": "VocabPet",
+  "version": "2.0.0",
+  "description": "Thú cưng từ vựng cho Windows",
+  "author": "laswy",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --x64 --publish never"
+  },
+  "build": {
+    "publish": null,
+    "appId": "io.github.laswy.vocabpet",
+    "files": [
+      "main.js",
+      "window.js",
+      "offline.html",
+      "icon.png"
+    ],
+    "electronLanguages": [
+      "vi",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Thú cưng từ vựng",
+      "uninstallDisplayName": "Thú cưng từ vựng",
+      "artifactName": "VocabPet-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

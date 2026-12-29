@@ -12,6 +12,9 @@
    5. `web/quiz.js` thêm các kiểu câu hỏi chỉ bản web có: nghe rồi chọn nghĩa, xem nghĩa rồi chọn từ, xem nghĩa rồi gõ từ. `web/goal.js` là nút và màn hình mục tiêu ngày. `web/list.js` là màn hình "Từ của tôi".
    6. `web/account.js` là phần đăng nhập, `web/link.js` nối trang với máy chủ.
 3. `manifest.webmanifest`, `sw.js` và `web/icon-*.png` để cài trang web thành app và mở được khi mất mạng. Trên iPhone: mở trang bằng Safari, bấm Chia sẻ, chọn Thêm vào Màn hình chính. App trên màn hình chính không dùng chung dữ liệu với Safari, nên cần đăng nhập lại trong app.
+4. `windows-app/`: ứng dụng Windows (Electron). Mở bản web trong cửa sổ riêng, nên dùng chung tài khoản và tự nhận bản mới khi trang được cập nhật. Chỉ cần đóng gói lại khi đổi chính thư mục này.
+   1. Bấm nút đóng thì ứng dụng nằm ở khay hệ thống. Bấm chuột phải vào biểu tượng để chọn luôn nằm trên, mở cùng Windows hoặc thoát.
+   2. Đóng gói: `npm install && npm run build` trong `windows-app/`, bộ cài nằm ở `dist/`. Trên Linux cần có Wine. Bộ cài chưa ký số, nên Windows sẽ hỏi lại khi cài.
 
 Khi đổi tệp `.js`, `.css` hoặc `words.txt`, tăng số `?v=` trong `index.html`, `say.html` và `web/words.js`, để trình duyệt không dùng bản cũ.
 
